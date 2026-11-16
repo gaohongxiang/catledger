@@ -211,6 +211,10 @@ function createStatisticsPage(dependencies) {
 
     stopPullDownRefresh: function () { wx.stopPullDownRefresh() },
 
+    openHome: function () {
+      require('../../shell/router').openTab('home')
+    },
+
   onPullDownRefresh: function () {
       if (!app.hasLoginApproval()) { this.stopPullDownRefresh(); return }
       this.loadStatistics({ force: true }).finally(() => { this.stopPullDownRefresh() })

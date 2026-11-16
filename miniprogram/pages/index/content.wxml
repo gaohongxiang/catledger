@@ -38,6 +38,10 @@
 </template>
 
 <view class="page-canvas home-page {{themeClass}}" style="{{themeStyle}}">
+  <view class="dashboard-switch" role="tablist" aria-label="看板视图">
+    <view class="dashboard-switch-item dashboard-switch-active" role="tab" aria-selected="true">总览</view>
+    <view class="dashboard-switch-item" role="tab" aria-selected="false" bindtap="openStatistics">统计</view>
+  </view>
   <view class="home-header home-content-line">
     <view class="home-intro">
       <text class="home-greeting">{{todayLabel}}</text>

@@ -397,3 +397,7 @@ button[disabled].danger-button { color: var(--theme-text-muted); background: var
 .sheet-cancel { width: 100%; margin-top: var(--layout-space-2); }
 
 .charge-sync-note { margin: 16rpx 24rpx; padding: var(--layout-space-4); border: 1rpx solid var(--theme-line, #dce8e2); border-radius: 12rpx; color: var(--theme-text-muted, #78877f); font-size: 24rpx; }
+
+.dashboard-switch { display: flex; gap: 8rpx; margin: 0 var(--layout-page-gutter) var(--layout-space-4); padding: 6rpx; border-radius: 999rpx; background: var(--theme-surface-muted, rgba(0,0,0,.05)); }
+.dashboard-switch-item { flex: 1; min-height: 64rpx; border-radius: 999rpx; color: var(--theme-text-muted, #746a60); font-size: var(--font-body, 28rpx); line-height: 64rpx; text-align: center; }
+.dashboard-switch-active { color: var(--theme-ink, #29231e); background: var(--theme-surface, #fffdf9); font-weight: 500; box-shadow: 0 2rpx 8rpx rgba(0,0,0,.06); }

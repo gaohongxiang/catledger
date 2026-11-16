@@ -1,4 +1,8 @@
 <view class="page-canvas statistics-page {{themeClass}}" style="{{themeStyle}}">
+  <view class="dashboard-switch" role="tablist" aria-label="看板视图">
+    <view class="dashboard-switch-item" role="tab" aria-selected="false" bindtap="openHome">总览</view>
+    <view class="dashboard-switch-item dashboard-switch-active" role="tab" aria-selected="true">统计</view>
+  </view>
   <view wx:if="{{chargeSyncMessage}}" class="charge-sync-note">{{chargeSyncMessage}}；可下拉刷新，或在贷款详情继续同步。</view>
   <view class="stats-head">
     <text class="stats-head-title">收支统计</text>
