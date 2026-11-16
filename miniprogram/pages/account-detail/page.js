@@ -35,6 +35,7 @@ function createAccountDetailPage(dependencies) {
     editingBilling: '',
     editingBillingLabel: '',
     billingFieldDraft: '',
+    openYearDraft: '', openMonthDraft: '', openDayDraft: '',
     billingFieldError: ''
   },
 
@@ -124,7 +125,7 @@ function createAccountDetailPage(dependencies) {
         // 标记账户列表需强制刷新，返回后 onShow 立即按最新数据重读，不显示已删账户。
         try { getApp().globalData.accountsDirty = true } catch (_) {}
         wx.showToast({ title: '已删除', icon: 'success' })
-        wx.navigateBack()
+        require('../../shell/router').back()
         return
       }
       const status = action === 'accounts.restore' ? '已恢复' : '已停用'
@@ -379,7 +380,7 @@ function createAccountDetailPage(dependencies) {
     const source = this.data.accountSources.find(item => item.sourceItemId === event.currentTarget.dataset.id)
     const account = this.data.account
     if (!source || !account || account.archived) return
-    require('../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceItemId=' + encodeURIComponent(source.sourceItemId))
+    require('../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceItemId=' + encodeURIComponent(source.sourceItemId), { rebuild: true })
   },
 
   // 把账单识别出的分期归入已有计划：用本页已加载的分期计划做候选（不再额外请求，免偶发失败）。
@@ -437,7 +438,7 @@ function createAccountDetailPage(dependencies) {
 
   createAccountLoan: function () {
     const account = this.data.account
-    if (account && account.nature === 'liability' && !account.archived && pageReadSession.isCurrent(this)) require('../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?accountId=' + encodeURIComponent(account.accountId))
+    if (account && account.nature === 'liability' && !account.archived && pageReadSession.isCurrent(this)) require('../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?accountId=' + encodeURIComponent(account.accountId), { rebuild: true })
   },
 
   startEditName: function () {
@@ -528,23 +529,41 @@ function createAccountDetailPage(dependencies) {
   startEditBilling: function (event) {
     const account = this.data.account, field = event.currentTarget.dataset.field
     // 账单日/还款日/额度是固定属性；本期应还/最低/到期日/周期是每期账单快照（补录兜底）。
-    const editable = ['statementDay', 'repaymentDay', 'creditLimit', 'statementDue', 'statementMinimum', 'statementDueDate', 'statementCycle']
+    const editable = ['statementDay', 'repaymentDay', 'creditLimit', 'openDate', 'statementDue', 'statementMinimum', 'statementDueDate', 'statementCycle']
     if (!account || account.archived || account.nature !== 'liability' || this.data.saving || !editable.includes(field)) return
     if (!this.data.billingSupported) { this.setData({ errorMessage: billing.UNAVAILABLE }); return }
     const draft = billing.draft(account)
+    if (field === 'openDate') {
+      const parts = String(draft.openDate || '').split('-')
+      const labels = { statementDay: '账单日', repaymentDay: '还款日', creditLimit: '信用额度', openDate: '开户日期', statementDue: '本期应还', statementMinimum: '最低还款', statementDueDate: '到期还款日', statementCycle: '账单周期' }
+      this.setData({ editingBilling: field, editingBillingLabel: labels[field], billingFieldDraft: '',
+        openYearDraft: parts[0] || '', openMonthDraft: parts[1] || '', openDayDraft: parts[2] || '', billingFieldError: '', errorMessage: '' })
+      return
+    }
     const value = field === 'creditLimit' ? draft.creditLimitYuan
       : field === 'statementDue' ? draft.statementDueYuan
         : field === 'statementMinimum' ? draft.statementMinimumYuan
           : field === 'statementDueDate' ? draft.statementDueDate
             : field === 'statementCycle' ? draft.statementCycle
               : (draft[field] ? String(draft[field]) : '')
-    const labels = { statementDay: '账单日', repaymentDay: '还款日', creditLimit: '信用额度', statementDue: '本期应还', statementMinimum: '最低还款', statementDueDate: '到期还款日', statementCycle: '账单周期' }
+    const labels = { statementDay: '账单日', repaymentDay: '还款日', creditLimit: '信用额度', openDate: '开户日期', statementDue: '本期应还', statementMinimum: '最低还款', statementDueDate: '到期还款日', statementCycle: '账单周期' }
     this.setData({ editingBilling: field, editingBillingLabel: labels[field], billingFieldDraft: value, billingFieldError: '', errorMessage: '' })
+  },
+
+  bindOpenPart: function (event) {
+    const part = event.currentTarget.dataset.part, v = String(event.detail.value || '').replace(/\D/g, '')
+    const patch = { billingFieldError: '' }
+    if (part === 'year') patch.openYearDraft = v
+    else if (part === 'month') patch.openMonthDraft = v
+    else patch.openDayDraft = v
+    this.setData(patch)
   },
 
   cancelEditBilling: function () { if (!this.data.saving) this.setData({ editingBilling: '', billingFieldError: '' }) },
 
   bindBillingField: function (event) { this.setData({ billingFieldDraft: event.detail.value, billingFieldError: '' }) },
+
+  bindBillingDate: function (event) { this.setData({ billingFieldDraft: event.detail.value, billingFieldError: '' }) },
 
   saveBillingField: function () {
     const account = this.data.account, field = this.data.editingBilling
@@ -554,6 +573,19 @@ function createAccountDetailPage(dependencies) {
     if (field === 'creditLimit') draft.creditLimitYuan = this.data.billingFieldDraft
     else if (field === 'statementDue') draft.statementDueYuan = this.data.billingFieldDraft
     else if (field === 'statementMinimum') draft.statementMinimumYuan = this.data.billingFieldDraft
+    else if (field === 'openDate') {
+      const y = String(this.data.openYearDraft || '').trim()
+      const m = String(this.data.openMonthDraft || '').trim()
+      const d = String(this.data.openDayDraft || '').trim()
+      if (d && !m) { this.setData({ billingFieldError: '填了日就必须填月份' }); return }
+      if (m && !y) { this.setData({ billingFieldError: '填了月份就必须填年份' }); return }
+      if (y && (Number(y) < 1900 || Number(y) > 2100)) { this.setData({ billingFieldError: '年份应在 1900 至 2100 之间' }); return }
+      if (m && (Number(m) < 1 || Number(m) > 12)) { this.setData({ billingFieldError: '月份应在 1 至 12 之间' }); return }
+      if (d && (Number(d) < 1 || Number(d) > 31)) { this.setData({ billingFieldError: '日应在 1 至 31 之间' }); return }
+      const mm = m ? (m.length === 1 ? '0' + m : m) : ''
+      const dd = d ? (d.length === 1 ? '0' + d : d) : ''
+      draft.openDate = y ? [y, mm, dd].filter(Boolean).join('-') : ''
+    }
     else if (field === 'statementDueDate') draft.statementDueDate = text
     else if (field === 'statementCycle') draft.statementCycle = text
     else {

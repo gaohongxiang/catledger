@@ -72,3 +72,70 @@ test('服务端未确认账单资料时，不向用户报保存成功', async ()
   assert.equal(page.data.editingBilling, 'statementDay')
   assert.equal(h.toasts.includes('已保存'), false)
 })
+
+test('负债详情可编辑开户日期：年/月/日分段可选填，提交保留粒度并可清空', async () => {
+  const h = runtime(), page = h.page('account-detail')
+  h.accounts = [account('debt')]
+  h.respond = (action, data) => {
+    if (action === 'accounts.list') return { ok: true, data: { accounts: h.accounts, liabilitySettingsVersion: 1 } }
+    if (action === 'accounts.update') { Object.assign(h.accounts[0], { ...data, version: (h.accounts[0].version || 1) + 1 }); return { ok: true, data: h.accounts[0] } }
+    return undefined
+  }
+  page.onLoad({ accountId: 'debt' }); await page.loadAccount()
+  const part = (p, v) => page.bindOpenPart({ currentTarget: { dataset: { part: p } }, detail: { value: v } })
+
+  // 只填年
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  assert.equal(page.data.editingBilling, 'openDate')
+  part('year', '2023'); await page.saveBillingField()
+  assert.equal(h.calls.filter(c => c.action === 'accounts.update').pop().data.openDate, '2023')
+
+  // 年到月
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', '2023'); part('month', '03'); await page.saveBillingField()
+  assert.equal(h.calls.filter(c => c.action === 'accounts.update').pop().data.openDate, '2023-03')
+
+  // 单位数月份自动补零：2023 + 7 → 2023-07
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', '2023'); part('month', '7'); await page.saveBillingField()
+  assert.equal(h.calls.filter(c => c.action === 'accounts.update').pop().data.openDate, '2023-07')
+  assert.equal(page.data.billingFieldError, '')
+  // 年到日
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', '2023'); part('month', '03'); part('day', '03'); await page.saveBillingField()
+  assert.equal(h.calls.filter(c => c.action === 'accounts.update').pop().data.openDate, '2023-03-03')
+  assert.equal(page.data.editingBilling, '')
+
+  // 清空（把三段都清掉再保存）
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', ''); part('month', ''); part('day', ''); await page.saveBillingField()
+  assert.equal(h.calls.filter(c => c.action === 'accounts.update').pop().data.openDate, null)
+})
+
+test('开户日期年份越界/月份非法给出具体提示，不提交', async () => {
+  const h = runtime(), page = h.page('account-detail')
+  h.accounts = [account('debt')]
+  h.respond = (action, data) => action === 'accounts.list' ? { ok: true, data: { accounts: h.accounts, liabilitySettingsVersion: 1 } } : undefined
+  page.onLoad({ accountId: 'debt' }); await page.loadAccount()
+  const part = (p, v) => page.bindOpenPart({ currentTarget: { dataset: { part: p } }, detail: { value: v } })
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', '1111'); await page.saveBillingField()
+  assert.match(page.data.billingFieldError, /1900/)
+  assert.equal(h.calls.some(c => c.action === 'accounts.update'), false)
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('year', '2023'); part('month', '13'); await page.saveBillingField()
+  assert.match(page.data.billingFieldError, /1 至 12/)
+  assert.equal(h.calls.some(c => c.action === 'accounts.update'), false)
+})
+
+test('开户日期填日不填月/月不填年时本地拒绝', async () => {
+  const h = runtime(), page = h.page('account-detail')
+  h.accounts = [account('debt')]
+  h.respond = (action, data) => action === 'accounts.list' ? { ok: true, data: { accounts: h.accounts, liabilitySettingsVersion: 1 } } : undefined
+  page.onLoad({ accountId: 'debt' }); await page.loadAccount()
+  const part = (p, v) => page.bindOpenPart({ currentTarget: { dataset: { part: p } }, detail: { value: v } })
+  page.startEditBilling({ currentTarget: { dataset: { field: 'openDate' } } })
+  part('day', '05'); await page.saveBillingField()
+  assert.match(page.data.billingFieldError, /月份/)
+  assert.equal(h.calls.some(c => c.action === 'accounts.update'), false)
+})

@@ -227,3 +227,8 @@
 .sources-title { display: block; margin-bottom: 12rpx; font-size: var(--font-section, 32rpx); font-weight: 500; color: var(--theme-ink); }
 .sources-choice { padding: 26rpx 20rpx; margin-top: 12rpx; border: 1rpx solid var(--theme-line); border-radius: var(--theme-radius-medium, 18rpx); color: var(--theme-ink); font-size: var(--font-body, 28rpx); }
 .sources-choice:active { opacity: .7; }
+
+/* 开户日期：年-月-日三段输入，可只填到年或到月 */
+.ad-open-date-row { flex-wrap: wrap; }
+.ad-open-part { flex: 1 1 0; width: 0; min-width: 0; text-align: center; }
+.ad-open-sep { flex: 0 0 auto; color: var(--theme-text-muted, #746a60); font-size: var(--font-caption, 24rpx); }

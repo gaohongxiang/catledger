@@ -42,6 +42,14 @@ DDL 隐式提交，中断后核对已完成结构并按原守卫重跑，不假�
 
 [0041_loan_principal_rounding.sql](0041_loan_principal_rounding.sql) 为 `catledger_loans` 增加可空列 `principal_rounding`（`cent`=到分，历史默认；`yuan`=整元平摊、尾差进末期，跟银行账单一致），并重建 `ck_catledger_loans_schedule` CHECK，在 0018 原定义上追加 `principal_rounding` 取值范围校验。老计划该列为 NULL，读取层按 `cent` 解释，行为不变；迁移不生成交易、不改动已有期次与账务数据。信息表守卫 + 先删后建约束支持原 SQL 重跑。应用账号对 `catledger_loans` 为表级 DML，新列不扩权。口径见[主逻辑 5.1.1](../docs/招财猫记账本入账逻辑说明.md#loans)。本轮未执行线上迁移或部署，授权与验收状态只在[实施规划](../docs/招财猫记账本实施规划.md)维护。
 
+## 0043 负债账户开户日期
+
+[0043_account_open_date.sql](0043_account_open_date.sql) 为 `catledger_accounts` 增加可空列 `open_date`（DATE，精确到日），并重建 `chk_catledger_account_billing`：在原账单日／还款日／额度校验基础上追加 `open_date` 仅 `nature='liability'` 允许非空，资产账户一律为空。开户日期只是账户资料、用于记录展示，不参与欠款、余额或任何计算；缺失项不显示假零。迁移只加可空列与约束，不生成交易、不改动已有数据与账务；信息表守卫 + 先删后建约束支持原 SQL 重跑。反例见[账单设置DB测试](../test/account-billing-db.test.js)。本轮未执行线上迁移或部署，授权与验收状态只在[实施规划](../docs/招财猫记账本实施规划.md)维护。
+
+## 0044 开户日期粒度放宽
+
+[0044_account_open_date_granularity.sql](0044_account_open_date_granularity.sql) 把 `catledger_accounts.open_date` 由 0043 的 `DATE` 改为 `VARCHAR(10)`，以支持开户日期只填到年（`2023`）、到月（`2023-03`）或到日（`2023-03-03`）并保留用户原文粒度；既有 DATE 值转字符串原样保留。可重入（仅在列非 varchar 时 MODIFY）。粒度与真实性由应用层校验，列只作账户资料、不参与任何计算，仍仅负债账户可填（`chk_catledger_account_billing` 不变）。反例见[账单设置DB测试](../test/account-billing-db.test.js)。本轮未执行线上迁移或部署，授权与验收状态只在[实施规划](../docs/招财猫记账本实施规划.md)维护。
+
 ## 运行账号最小权限
 迁移账号与云函数运行账号必须分离。`catledger_app` 仍按实际 SQL 授予最小权限，不授予库级管理员权限。除直接写入的表外，下列能力也必须显式纳入运行权限契约：
 

@@ -79,6 +79,7 @@ function accountToPublic(row, extra) {
     statementDay: row.statementDay == null ? null : Number(row.statementDay),
     repaymentDay: row.repaymentDay == null ? null : Number(row.repaymentDay),
     creditLimitMinor: row.creditLimitMinor == null ? null : minorUnitsToString(row.creditLimitMinor),
+    openDate: row.openDate == null ? null : String(row.openDate).slice(0, 10),
     statementDueMinor: row.statementDueMinor == null ? null : minorUnitsToString(row.statementDueMinor),
     statementMinimumMinor: row.statementMinimumMinor == null ? null : minorUnitsToString(row.statementMinimumMinor),
     statementDueDate: row.statementDueDate == null ? null : String(row.statementDueDate).slice(0, 10),
@@ -180,6 +181,7 @@ async function listAccountRows(connection, uid) {
             a.statement_day AS statementDay,
             a.repayment_day AS repaymentDay,
             a.credit_limit_minor AS creditLimitMinor,
+            a.open_date AS openDate,
             a.statement_due_minor AS statementDueMinor,
             a.statement_minimum_minor AS statementMinimumMinor,
             a.statement_due_date AS statementDueDate,
@@ -253,6 +255,7 @@ async function lockAccount(connection, uid, accountId) {
             statement_day AS statementDay,
             repayment_day AS repaymentDay,
             credit_limit_minor AS creditLimitMinor,
+            open_date AS openDate,
             statement_due_minor AS statementDueMinor,
             statement_minimum_minor AS statementMinimumMinor,
             statement_due_date AS statementDueDate,
@@ -440,7 +443,7 @@ function prepareNewAccount(data) {
 }
 
 async function insertAccounts(connection, uid, accounts) {
-  const placeholders = accounts.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')
+  const placeholders = accounts.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')
   const values = accounts.flatMap((account) => [
     uid,
     account.accountId,
@@ -452,6 +455,7 @@ async function insertAccounts(connection, uid, accounts) {
     account.statementDay,
     account.repaymentDay,
     account.creditLimitMinor,
+    account.openDate,
     account.statementDueMinor,
     account.statementMinimumMinor,
     account.statementDueDate,
@@ -461,7 +465,7 @@ async function insertAccounts(connection, uid, accounts) {
     await connection.execute(
       `INSERT INTO catledger_accounts
          (uid, account_id, type, nature, name, normalized_name, currency, statement_day, repayment_day, credit_limit_minor,
-          statement_due_minor, statement_minimum_minor, statement_due_date, statement_cycle)
+          open_date, statement_due_minor, statement_minimum_minor, statement_due_date, statement_cycle)
        VALUES ${placeholders}`,
       values
     )
@@ -576,11 +580,11 @@ function createAccountService({ getPool }) {
           await connection.execute(
             `UPDATE catledger_accounts
                 SET name = ?, normalized_name = ?, statement_day = ?, repayment_day = ?, credit_limit_minor = ?,
-                    statement_due_minor = ?, statement_minimum_minor = ?, statement_due_date = ?, statement_cycle = ?,
+                    open_date = ?, statement_due_minor = ?, statement_minimum_minor = ?, statement_due_date = ?, statement_cycle = ?,
                     version = version + 1
               WHERE uid = ? AND account_id = ? AND version = ?`,
             [name, normalizedName, billing.statementDay, billing.repaymentDay, billing.creditLimitMinor,
-              billing.statementDueMinor, billing.statementMinimumMinor, billing.statementDueDate, billing.statementCycle,
+              billing.openDate, billing.statementDueMinor, billing.statementMinimumMinor, billing.statementDueDate, billing.statementCycle,
               uid, current.accountId, version]
           )
         } catch (error) {

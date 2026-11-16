@@ -61,3 +61,14 @@ test('没有账单分期时不显示该区块', async () => {
   assert.equal(page.data.accountSources.length, 0)
   assert.equal(page.data.accountSourcesError, '')
 })
+
+test('「账单里的分期」区块只在有待处理分期或读取失败时显示，加载中不闪现', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'miniprogram', 'pages', 'account-detail', 'content.wxml'), 'utf8')
+  const line = wxml.split('\n').find(l => l.includes('class="account-statement-sources"'))
+  assert.ok(line, '应当存在账单里的分期区块')
+  const cond = (line.match(/wx:if="([^"]+)"/) || [])[1] || ''
+  assert.ok(!/accountSourcesLoading/.test(cond), '加载态不能作为区块显示条件，否则每次进入都会先闪现再消失')
+  assert.ok(/accountSources\.length\s*>\s*0/.test(cond) && /accountSourcesError/.test(cond), '存在待处理分期或读取失败时才显示')
+})

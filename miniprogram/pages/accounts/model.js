@@ -57,6 +57,7 @@ function decorateAccount(account) {
       statementDayText: account.statementDay == null ? '未设置' : '每月 ' + account.statementDay + ' 日',
       repaymentDayText: account.repaymentDay == null ? '未设置' : '每月 ' + account.repaymentDay + ' 日',
       creditLimitText: account.creditLimitMinor == null ? '未设置' : money.formatMinor(account.creditLimitMinor),
+      openDateText: account.openDate == null || account.openDate === '' ? '未设置' : account.openDate,
       statementDueText: account.statementDueMinor == null ? '未设置' : money.formatMinor(account.statementDueMinor),
       statementMinimumText: account.statementMinimumMinor == null ? '未设置' : money.formatMinor(account.statementMinimumMinor),
       statementDueDateText: account.statementDueDate == null ? '未设置' : account.statementDueDate,

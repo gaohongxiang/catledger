@@ -94,3 +94,47 @@ test('负债账单设置：隔离 MySQL 的迁移、资料事务与账务边界'
     })
   } finally { await db.close() }
 })
+
+test('开户日期：仅负债账户可填，可到年/到月/到日且保留粒度；资产写入被拒绝', { skip: !hasDatabase, timeout: 60000 }, async t => {
+  const db = await require('../scripts/isolated-mysql').isolatedMysql()
+  try {
+    const grants = require('../scripts/runtime-role-grants')
+    const apiPool = await db.role('api', grants.api), importPool = await db.role('import', grants.importer)
+    const services = localServices({ apiPool, importPool })
+    const api = (action, data) => call(services.api, action, data)
+    const identity = await api('bootstrap')
+    // 0044：open_date 已由 DATE 改为 VARCHAR(10)，以便存到年/到月。
+    const col = await db.owner.execute("SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='catledger_accounts' AND COLUMN_NAME='open_date'")
+    assert.equal(col[0][0].DATA_TYPE, 'varchar')
+    assert.equal(Number(col[0][0].CHARACTER_MAXIMUM_LENGTH), 10)
+
+    const base = { type: 'credit', occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480, openingDisplayBalanceMinor: '0' }
+    const create = (fields = {}) => api('accounts.create', { requestId: randomUUID(), name: '合成开户' + randomUUID().slice(0, 12), ...base, ...fields })
+
+    const noDate = await create()
+    assert.equal(noDate.openDate, null)
+    const toYear = await create({ openDate: '2023' })
+    assert.equal(toYear.openDate, '2023')
+    const toMonth = await create({ openDate: '2023-03' })
+    assert.equal(toMonth.openDate, '2023-03')
+    const toDay = await create({ openDate: '2023-03-03', statementDay: 5 })
+    assert.equal(toDay.openDate, '2023-03-03')
+    const listed = (await api('accounts.list')).accounts.find(a => a.accountId === toMonth.accountId)
+    assert.equal(listed.openDate, '2023-03')
+
+    const update = (account, fields = {}) => api('accounts.update', { requestId: randomUUID(), accountId: account.accountId, version: account.version, ...fields })
+    const u1 = await update(toDay, { openDate: '2021-01' })
+    assert.equal(u1.openDate, '2021-01')
+    assert.equal((await update(u1, { openDate: null })).openDate, null)
+    // 粒度合法但取值不真实
+    await assert.rejects(create({ openDate: '2020-13' }), { publicCode: 'VALIDATION_ERROR' })
+    await assert.rejects(create({ openDate: '2020-02-30' }), { publicCode: 'VALIDATION_ERROR' })
+    await assert.rejects(create({ openDate: '2020-1-1' }), { publicCode: 'VALIDATION_ERROR' })
+    await assert.rejects(create({ openDate: 'abcd' }), { publicCode: 'VALIDATION_ERROR' })
+
+    // 资产账户不得填开户日期
+    const asset = await create({ type: 'bank' })
+    assert.equal(asset.openDate, null)
+    await assert.rejects(db.owner.execute("UPDATE catledger_accounts SET open_date='2023-03' WHERE uid=? AND account_id=?", [identity.uid, asset.accountId]), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' })
+  } finally { await db.close() }
+})
