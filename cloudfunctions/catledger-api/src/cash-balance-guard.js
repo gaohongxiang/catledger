@@ -1,5 +1,6 @@
 const { ledgerError } = require('./ledger-errors')
 const { minorUnitsToString } = require('./money')
+const { isCash } = require('./account-capabilities')
 
 function transactionDeltas(transaction, multiplier = 1n) {
   const amount = BigInt(minorUnitsToString(transaction.amountMinor)) * multiplier
@@ -45,7 +46,7 @@ async function assertCashBalanceChanges(connection, uid, accounts, changes) {
 
   for (const [accountId, delta] of deltas) {
     const account = accounts.get(accountId)
-    if (!account || account.type !== 'cash' || delta === 0n) continue
+    if (!account || !isCash(account) || delta === 0n) continue
     const current = await queryBookBalance(connection, uid, accountId)
     const projected = current + delta
     // Historical invalid balances remain visible and auditable. A correction or

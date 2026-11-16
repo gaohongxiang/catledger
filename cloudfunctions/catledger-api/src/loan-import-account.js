@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto')
 const { normalizeAccountName } = require('./account-name')
 const { validateId } = require('./transaction-domain')
 const { ledgerError } = require('./ledger-errors')
+const { isCreditCard } = require('./account-capabilities')
 
 // 与 local-review-identity 的账户 ID 相同；不允许客户端指定任意已有账户 ID。
 function draftAccountId(snapshotId, normalizedName, creationKey) {
@@ -49,7 +50,7 @@ async function createImportAccount(connection, uid, data, origin) {
   if (draft == null) return null
   if (!origin || !draft || typeof draft !== 'object' || Array.isArray(draft) ||
       Object.keys(draft).some(key => !['snapshotId', 'name', 'type', 'currency', 'creationKey'].includes(key)) ||
-      draft.type !== 'credit' || draft.currency !== 'CNY') throw ledgerError('VALIDATION_ERROR')
+      !isCreditCard(draft) || draft.currency !== 'CNY') throw ledgerError('VALIDATION_ERROR')
   const snapshotId = validateId(draft.snapshotId), accountId = validateId(data.accountId)
   const { name, normalizedName } = normalizeAccountName(draft.name)
   const [[snapshot]] = await connection.execute(`SELECT o.object_id FROM catledger_import_review_objects o
@@ -72,7 +73,7 @@ async function createImportAccount(connection, uid, data, origin) {
       type,currency,archived_at AS archivedAt FROM catledger_accounts
     WHERE uid=? AND (account_id=? OR normalized_name=?) FOR UPDATE`, [uid, accountId, normalizedName])
   if (account) {
-    if (account.accountId !== accountId || account.normalizedName !== normalizedName || account.type !== 'credit' ||
+    if (account.accountId !== accountId || account.normalizedName !== normalizedName || !isCreditCard(account) ||
         account.currency !== 'CNY' || account.archivedAt != null) throw ledgerError('CONFLICT')
   } else {
     await connection.execute(`INSERT INTO catledger_accounts (uid,account_id,name,normalized_name,type,nature,currency)

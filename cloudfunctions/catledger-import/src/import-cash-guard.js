@@ -1,9 +1,10 @@
 const { importError } = require('./errors')
+const { isCash } = require('./account-capabilities')
 
 async function queryCashBalances(connection, uid, accounts) {
   const balances = new Map()
   for (const account of accounts.values()) {
-    if (account.type !== 'cash') continue
+    if (!isCash(account)) continue
     const [[row]] = await connection.execute(
       `SELECT COALESCE(SUM(entries.delta_minor), 0) AS bookBalance
          FROM (

@@ -1,3 +1,5 @@
+const { isCash } = require('./account-capabilities')
+
 const MAINTENANCE_POLICY_VERSION = 'import-maintenance-v2'
 function accountImpacts(before, after) {
   const amounts = new Map()
@@ -19,7 +21,7 @@ function cashDeficits(impacts, accounts) {
   const byId = new Map(accounts.map((account) => [account.accountId, account]))
   return impacts.filter((impact) => {
     const account = byId.get(impact.accountId)
-    if (!account || account.type !== 'cash') return false
+    if (!account || !isCash(account)) return false
     const before = BigInt(account.balanceMinor), after = before + BigInt(impact.deltaMinor)
     return after < 0n && after < before
   }).map((impact) => impact.accountId)
