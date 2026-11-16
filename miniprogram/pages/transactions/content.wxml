@@ -14,6 +14,7 @@
   </view>
 
   <view wx:if="{{importFilter}}" class="import-filter content-inset"><text class="detail-meta">本次导入 · 全部日期</text><text class="import-filter-title">{{importFilter.title}}</text><button class="detail-manage-link" bindtap="clearImportFilter" disabled="{{deleting}}">返回全部明细</button></view>
+  <view wx:if="{{!importFilter}}" class="detail-category-entry content-inset"><text class="detail-category-link" role="button" aria-label="分类管理" bindtap="openCategories">分类管理 ›</text></view>
 
   <view wx:if="{{selectedDate && !importFilter}}" class="date-filter-note content-inset">
     <text>只看当天账目</text>

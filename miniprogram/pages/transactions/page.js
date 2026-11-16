@@ -138,6 +138,14 @@ return Object.assign({
   onHide: function(){pageReadSession.end(this)},
   onUnload: function () { pageReadSession.end(this) },
 
+  openCategories: function () {
+    if (!app.hasLoginApproval()) {
+      this.promptWechatLogin(this.openCategories.bind(this))
+      return
+    }
+    require('../../shell/router').openTab('categories')
+  },
+
   prepareAndLoad: function (options) {
     if (this.data.deleting || this.data.selectingAll) return Promise.resolve()
     if (accountMode && !this.data.returnAccountId) return Promise.resolve()

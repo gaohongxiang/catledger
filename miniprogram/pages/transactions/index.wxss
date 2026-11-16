@@ -329,3 +329,5 @@
 
 .import-filter-title { display: block; font-size: var(--font-section, 32rpx); overflow-wrap: anywhere; }
 .import-filter .detail-manage-link { margin-left: 0; }
+.detail-category-entry { display: flex; justify-content: flex-end; margin: -8rpx 0 4rpx; }
+.detail-category-link { min-height: 56rpx; color: var(--theme-accent, #be5b24); font-size: var(--font-caption, 24rpx); line-height: 56rpx; }
