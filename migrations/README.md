@@ -54,6 +54,26 @@ DDL 隐式提交，中断后核对已完成结构并按原守卫重跑，不假�
 
 [0045_account_snapshot_fields.sql](0045_account_snapshot_fields.sql) 为 `catledger_accounts` 增加可空字段：`available_limit_minor`（信用卡可用额度）、`manual_debt_minor`（其他借款直接声明欠款）、`snapshot_balance_minor`（资产快照，允许迁移回填负值以保留历史透支）、`snapshot_asof_at`、`snapshot_source`（user/migration）和 `statement_asof_at`（账单数据截止时间）。新增 `chk_catledger_account_snapshot`：额度/欠款只允许对应 `type` + `nature`，资产快照只允许 `nature='asset'`，负资产只允许 `snapshot_source='migration'`。迁移只加可空列与约束，不回填业务数据、不生成交易；所有列和约束均使用 information_schema 守卫支持重跑。资产回填和旧负债类型拆分分别在 0046/0047 处理。本轮未执行线上迁移或部署。
 
+## 0046 负债类型拆分与审计
+
+[0046_liability_type_split.sql](0046_liability_type_split.sql) 建立 `catledger_account_type_migration_log` 审计表，并只在可证明旧口径与新口径数字一致时迁移：
+
+- `other_liability` 有有效 `kind='installment'` 计划、无 `borrowing` 贷款、且没有任何 `statement_*` 数据 → `loan`；
+- `other_liability` 无任何有效贷款、且没有任何 `statement_*` 数据 → `borrow`（`manual_debt_minor` 保持 NULL，显示待补充）；
+- 其余 `other_liability`（有 statement、有 borrowing、混合计划或计划参数不完整）保持原类型，记录 `needs_confirmation`，由后续确认入口处理。
+
+`credit` 一律不变：信用卡分期非常常见，不能按“有计划”自动转贷款；`loan-import-account` 的 credit 账户创建语义也保持不变。迁移可重复执行，日志按 `(uid, account_id, rule)` upsert，不覆盖用户已有快照或其他字段。本轮未执行线上迁移或部署。
+
+## 0047 资产快照回填
+
+[0047_asset_snapshot_backfill.sql](0047_asset_snapshot_backfill.sql) 使用与账户列表相同的交易方向聚合（`destination_account_id` 正数、`source_account_id` 负数、未删除交易）计算每个资产账户的当前 `book_balance`，一次性写入 `snapshot_balance_minor`、`snapshot_asof_at` 和 `snapshot_source='migration'`。
+
+- 负余额按原值保留，必须带 `snapshot_source='migration'`，不静默置 0；
+- 只处理 `snapshot_balance_minor IS NULL` 且非用户快照的行，可重复执行；
+- 回填后资产显示不再依赖流水；`book_balance` 只保留审计/对账用途。
+
+本轮未执行线上迁移或部署；实际执行前须完整快照、核对 0001～0044 校验和，并按验收矩阵比对回填前后净资产。
+
 ## 运行账号最小权限
 迁移账号与云函数运行账号必须分离。`catledger_app` 仍按实际 SQL 授予最小权限，不授予库级管理员权限。除直接写入的表外，下列能力也必须显式纳入运行权限契约：
 
