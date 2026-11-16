@@ -28,6 +28,14 @@ function validateAccountType(value) {
   return value
 }
 
+// 快照字段输入：undefined=未提交，null/空串=清空，字符串=整数分。
+function optionalMinor(data, key) {
+  if (!Object.prototype.hasOwnProperty.call(data, key)) return undefined
+  const value = data[key]
+  if (value == null || (typeof value === 'string' && value.trim() === '')) return null
+  return parseMinorUnits(value, { allowZero: true }).toString()
+}
+
 function validateCurrency(value = 'CNY') {
   if (value !== 'CNY') {
     throw ledgerError('UNSUPPORTED_CURRENCY')
@@ -54,9 +62,13 @@ function accountStatementMonth(row, extra) {
 
 function accountToPublic(row, extra) {
   const bookBalance = BigInt(minorUnitsToString(row.bookBalance == null ? '0' : row.bookBalance))
+  const snapshotRaw = row.snapshotBalance !== undefined ? row.snapshotBalance : row.snapshotBalanceMinor
+  const snapshotBalance = snapshotRaw == null ? null : BigInt(minorUnitsToString(snapshotRaw))
   const isLiabilityDue = row.nature === 'liability' && bookBalance < 0n
   const balanceDirection = isLiabilityDue ? 'liability' : 'asset'
-  const displayBalance = isLiabilityDue ? -bookBalance : bookBalance
+  const displayBalance = row.nature === 'asset' && snapshotBalance != null
+    ? snapshotBalance
+    : isLiabilityDue ? -bookBalance : bookBalance
 
   // 负债账户的「欠款」：总欠款 = 最近一期账单本期应还 + 未来未到期次分期剩余本息（读取侧聚合）。
   // 仅在传入 extra.debtMinor 时给出（列表读写路径），单账户即时返回时由调用方按需补齐。
@@ -73,11 +85,17 @@ function accountToPublic(row, extra) {
     statementDay: row.statementDay == null ? null : Number(row.statementDay),
     repaymentDay: row.repaymentDay == null ? null : Number(row.repaymentDay),
     creditLimitMinor: row.creditLimitMinor == null ? null : minorUnitsToString(row.creditLimitMinor),
+    availableLimitMinor: row.availableLimitMinor == null ? null : minorUnitsToString(row.availableLimitMinor),
+    manualDebtMinor: row.manualDebtMinor == null ? null : minorUnitsToString(row.manualDebtMinor),
+    snapshotBalanceMinor: snapshotRaw == null ? null : minorUnitsToString(snapshotRaw),
+    snapshotAsofAt: row.snapshotAsofAt == null ? null : String(row.snapshotAsofAt),
+    snapshotSource: row.snapshotSource == null ? null : String(row.snapshotSource),
     openDate: row.openDate == null ? null : String(row.openDate).slice(0, 10),
     statementDueMinor: row.statementDueMinor == null ? null : minorUnitsToString(row.statementDueMinor),
     statementMinimumMinor: row.statementMinimumMinor == null ? null : minorUnitsToString(row.statementMinimumMinor),
     statementDueDate: row.statementDueDate == null ? null : String(row.statementDueDate).slice(0, 10),
     statementCycle: row.statementCycle == null ? null : row.statementCycle,
+    statementAsofAt: row.statementAsofAt == null ? null : String(row.statementAsofAt),
     statementMonth: accountStatementMonth(row, extra),
     sortOrder: Number(row.sortOrder == null ? 0 : row.sortOrder),
     version: Number(row.version),
@@ -175,11 +193,17 @@ async function listAccountRows(connection, uid) {
             a.statement_day AS statementDay,
             a.repayment_day AS repaymentDay,
             a.credit_limit_minor AS creditLimitMinor,
+            a.available_limit_minor AS availableLimitMinor,
+            a.manual_debt_minor AS manualDebtMinor,
+            a.snapshot_balance_minor AS snapshotBalance,
+            a.snapshot_asof_at AS snapshotAsofAt,
+            a.snapshot_source AS snapshotSource,
             a.open_date AS openDate,
             a.statement_due_minor AS statementDueMinor,
             a.statement_minimum_minor AS statementMinimumMinor,
             a.statement_due_date AS statementDueDate,
             a.statement_cycle AS statementCycle,
+            a.statement_asof_at AS statementAsofAt,
             a.version,
             a.sort_order AS sortOrder,
             a.archived_at AS archivedAt,
@@ -249,11 +273,17 @@ async function lockAccount(connection, uid, accountId) {
             statement_day AS statementDay,
             repayment_day AS repaymentDay,
             credit_limit_minor AS creditLimitMinor,
+            available_limit_minor AS availableLimitMinor,
+            manual_debt_minor AS manualDebtMinor,
+            snapshot_balance_minor AS snapshotBalance,
+            snapshot_asof_at AS snapshotAsofAt,
+            snapshot_source AS snapshotSource,
             open_date AS openDate,
             statement_due_minor AS statementDueMinor,
             statement_minimum_minor AS statementMinimumMinor,
             statement_due_date AS statementDueDate,
             statement_cycle AS statementCycle,
+            statement_asof_at AS statementAsofAt,
             version,
             archived_at AS archivedAt
        FROM catledger_accounts
@@ -425,6 +455,12 @@ function prepareNewAccount(data) {
   const type = validateAccountType(data && data.type)
   const currency = validateCurrency(data && data.currency)
   const { name, normalizedName } = normalizeAccountName(data && data.name)
+  const availableLimitMinor = optionalMinor(data, 'availableLimitMinor')
+  const manualDebtMinor = optionalMinor(data, 'manualDebtMinor')
+  const snapshotBalanceMinor = optionalMinor(data, 'snapshotBalanceMinor')
+  if (availableLimitMinor !== undefined && type !== 'credit') throw ledgerError('VALIDATION_ERROR')
+  if (manualDebtMinor !== undefined && type !== 'borrow') throw ledgerError('VALIDATION_ERROR')
+  if (snapshotBalanceMinor !== undefined && ACCOUNT_TYPES[type] !== 'asset') throw ledgerError('VALIDATION_ERROR')
   return {
     accountId: randomUUID(),
     type,
@@ -432,12 +468,15 @@ function prepareNewAccount(data) {
     name,
     normalizedName,
     currency,
+    availableLimitMinor: availableLimitMinor === undefined ? null : availableLimitMinor,
+    manualDebtMinor: manualDebtMinor === undefined ? null : manualDebtMinor,
+    snapshotBalanceMinor: snapshotBalanceMinor === undefined ? null : snapshotBalanceMinor,
     ...normalizeBilling(data, ACCOUNT_TYPES[type])
   }
 }
 
 async function insertAccounts(connection, uid, accounts) {
-  const placeholders = accounts.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')
+  const placeholders = accounts.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')
   const values = accounts.flatMap((account) => [
     uid,
     account.accountId,
@@ -449,6 +488,12 @@ async function insertAccounts(connection, uid, accounts) {
     account.statementDay,
     account.repaymentDay,
     account.creditLimitMinor,
+    account.availableLimitMinor == null ? null : account.availableLimitMinor,
+    account.manualDebtMinor == null ? null : account.manualDebtMinor,
+    account.snapshotBalanceMinor == null ? null : account.snapshotBalanceMinor,
+    account.snapshotAsofAt == null ? null : account.snapshotAsofAt,
+    account.snapshotSource == null ? null : account.snapshotSource,
+    account.statementAsofAt == null ? null : account.statementAsofAt,
     account.openDate,
     account.statementDueMinor,
     account.statementMinimumMinor,
@@ -459,6 +504,7 @@ async function insertAccounts(connection, uid, accounts) {
     await connection.execute(
       `INSERT INTO catledger_accounts
          (uid, account_id, type, nature, name, normalized_name, currency, statement_day, repayment_day, credit_limit_minor,
+          available_limit_minor, manual_debt_minor, snapshot_balance_minor, snapshot_asof_at, snapshot_source, statement_asof_at,
           open_date, statement_due_minor, statement_minimum_minor, statement_due_date, statement_cycle)
        VALUES ${placeholders}`,
       values
@@ -569,16 +615,40 @@ function createAccountService({ getPool }) {
         }
         const { name, normalizedName } = normalizeAccountName(data.name === undefined ? current.name : data.name)
         const billing = normalizeBilling(data, current.nature, current)
+        const availableLimitMinor = optionalMinor(data, 'availableLimitMinor')
+        const manualDebtMinor = optionalMinor(data, 'manualDebtMinor')
+        const snapshotBalanceMinor = optionalMinor(data, 'snapshotBalanceMinor')
+        if (availableLimitMinor !== undefined && current.type !== 'credit') throw ledgerError('VALIDATION_ERROR')
+        if (manualDebtMinor !== undefined && current.type !== 'borrow') throw ledgerError('VALIDATION_ERROR')
+        if (snapshotBalanceMinor !== undefined && current.nature !== 'asset') throw ledgerError('VALIDATION_ERROR')
+        const snapshotTouched = availableLimitMinor !== undefined || manualDebtMinor !== undefined || snapshotBalanceMinor !== undefined
+        const nextAvailableLimit = availableLimitMinor === undefined
+          ? (current.availableLimitMinor == null ? null : minorUnitsToString(current.availableLimitMinor))
+          : availableLimitMinor
+        const nextManualDebt = manualDebtMinor === undefined
+          ? (current.manualDebtMinor == null ? null : minorUnitsToString(current.manualDebtMinor))
+          : manualDebtMinor
+        const nextSnapshotBalance = snapshotBalanceMinor === undefined
+          ? (current.snapshotBalance == null ? null : minorUnitsToString(current.snapshotBalance))
+          : snapshotBalanceMinor
+        const nextSnapshotSource = snapshotTouched && current.nature === 'asset'
+          ? (nextSnapshotBalance == null ? null : 'user')
+          : (current.snapshotSource == null ? null : String(current.snapshotSource))
+        const snapshotAsOfClause = snapshotTouched ? 'CURRENT_TIMESTAMP(3)' : '?'
+        const snapshotAsOfValue = snapshotTouched ? undefined : current.snapshotAsofAt
 
         try {
           await connection.execute(
             `UPDATE catledger_accounts
                 SET name = ?, normalized_name = ?, statement_day = ?, repayment_day = ?, credit_limit_minor = ?,
                     open_date = ?, statement_due_minor = ?, statement_minimum_minor = ?, statement_due_date = ?, statement_cycle = ?,
-                    version = version + 1
+                    available_limit_minor = ?, manual_debt_minor = ?, snapshot_balance_minor = ?, snapshot_source = ?,
+                    snapshot_asof_at = ${snapshotAsOfClause}, version = version + 1
               WHERE uid = ? AND account_id = ? AND version = ?`,
             [name, normalizedName, billing.statementDay, billing.repaymentDay, billing.creditLimitMinor,
               billing.openDate, billing.statementDueMinor, billing.statementMinimumMinor, billing.statementDueDate, billing.statementCycle,
+              nextAvailableLimit, nextManualDebt, nextSnapshotBalance, nextSnapshotSource,
+              ...(snapshotTouched ? [] : [snapshotAsOfValue]),
               uid, current.accountId, version]
           )
         } catch (error) {
@@ -589,11 +659,9 @@ function createAccountService({ getPool }) {
         }
 
         const bookBalance = await queryBookBalance(connection, uid, current.accountId)
+        const updated = await lockAccount(connection, uid, current.accountId)
         return accountToPublicWithDebt(connection, uid, {
-          ...current,
-          name,
-          ...billing,
-          version: version + 1,
+          ...updated,
           bookBalance: bookBalance.toString()
         })
       }
