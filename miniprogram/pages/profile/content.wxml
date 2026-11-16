@@ -40,8 +40,6 @@
 
   <text class="profile-section-kicker content-inset">账本管理</text>
   <view class="profile-menu">
-    <list-row title="账户管理" note="管理资产与负债账户" aria-label="管理账户" bindtap="openAccounts" />
-    <list-row title="分类管理" note="管理收支分类" aria-label="管理分类" bindtap="openCategories" />
     <list-row divider="{{false}}" title="导入记录" note="查看或删除历史导入" aria-label="查看导入记录" bindtap="openImportHistory" />
   </view>
 
