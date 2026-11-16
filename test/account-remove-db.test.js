@@ -47,17 +47,19 @@ test('账户彻底删除：无流水可删、有流水只允许归档、版本�
   await t.test('绑定了贷款/分期的负债账户不能删（外键依赖）', async () => {
     const debit = await emptyAccount(api, 'other_liability', '合成有贷款负债')
     const loan = await api('loans.create', { requestId: randomUUID(), name: '合成分期', kind: 'installment', accountId: debit.accountId,
-      principalMinor: '120000', scheduleMethod: 'equal_principal', scheduleTerms: 12, measurementKind: 'interest', quoteType: 'annual',
-      ratePpm: '120000', firstPaymentDate: '2026-01-15', installmentSetup: { schema: 1, originalPrincipalMinor: '120000', historicalPaidTerms: 0 } })
+      baselinePrincipalMinor: '120000', scheduleMethod: 'equal_principal', scheduleTerms: 12, measurementKind: 'rate', quoteType: 'annual',
+      ratePpm: '120000', firstPaymentDate: '2026-01-15', generatePlan: true, confirmed: true,
+      installmentSetup: { schema: 1, originalPrincipalMinor: '120000', historicalPaidTerms: 0 } })
     assert.ok(loan.loanId)
     const account = await current(api, debit.accountId)
-    await assert.rejects(api('accounts.remove', remove(account)), { publicCode: 'ACCOUNT_HAS_RECORDS' })
+    await assert.rejects(api('accounts.remove', remove(account)), { publicCode: 'ACCOUNT_HAS_LOANS' })
     assert.ok(await current(api, debit.accountId))
   })
 
   await t.test('版本过期的删除请求返回 CONFLICT，不误删新状态', async () => {
     const account = await emptyAccount(api, 'bank', '合成版本账户')
-    const stale = { requestId: randomUUID(), accountId: account.accountId, version: account.version - 1 }
+    const updated = await api('accounts.update', { requestId: randomUUID(), accountId: account.accountId, version: account.version, name: '合成版本账户二' })
+    const stale = { requestId: randomUUID(), accountId: account.accountId, version: account.version }
     await assert.rejects(api('accounts.remove', stale), { publicCode: 'CONFLICT' })
     assert.ok(await current(api, account.accountId))
   })

@@ -213,13 +213,14 @@ async function accountToPublicWithDebt(connection, uid, row) {
   if (row.nature !== 'liability') return accountToPublic(row)
   const installment = require('./installment-service')
   const statementDueDateByAccount = new Map([[row.accountId, row.statementDueDate]])
-  const [futureDebt, borrowingDebt, unbilledInterest, missingPlan, hasPlan, latestSource] = await Promise.all([
+  const [futureDebt, borrowingDebt, unbilledInterest, missingPlan, hasPlan, latestSource, totalInterest] = await Promise.all([
     futureInstallmentDebtByAccount(connection, uid),
     installment.borrowingRemainingByAccount(connection, uid),
     installment.unbilledInterestFeeByAccount(connection, uid, statementDueDateByAccount),
     accountsMissingInstallmentPlan(connection, uid),
     accountsWithInstallmentPlan(connection, uid),
-    latestSourceDateByAccount(connection, uid)
+    latestSourceDateByAccount(connection, uid),
+    installment.totalInterestByAccount(connection, uid)
   ])
   const debtMinor = resolveDebtMinor(row, {
     futureDebt: futureDebt.get(row.accountId) || '0',
@@ -230,6 +231,7 @@ async function accountToPublicWithDebt(connection, uid, row) {
   })
   return accountToPublic(row, {
     debtMinor,
+    totalInterestMinor: totalInterest.get(row.accountId) || '0',
     hasStatementData: row.statementDueMinor != null,
     hasInstallmentPlan: hasPlan.has(row.accountId),
     needsInstallmentPlan: missingPlan.has(row.accountId),
@@ -645,6 +647,7 @@ function createAccountService({ getPool }) {
       action: 'accounts.create',
       operation: async (connection, uid, data) => {
         const account = prepareNewAccount(data)
+        parseLocalDateTime(data.occurredLocalAt, data.timezoneOffsetMinutes)
         applyOpeningBalance(account, data)
         await insertAccounts(connection, uid, [account])
 

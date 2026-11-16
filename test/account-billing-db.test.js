@@ -35,7 +35,8 @@ test('负债账单设置：隔离 MySQL 的迁移、资料事务与账务边界'
       const list = await api('accounts.list')
       assert.equal(list.liabilitySettingsVersion, 1)
       assert.deepEqual(billing(list.accounts.find(a => a.accountId === account.accountId)), billing(account))
-      assert.equal(account.bookBalanceMinor, '-500000')
+      assert.equal(account.bookBalanceMinor, '0')
+      assert.equal(account.debtMinor, '500000')
     })
     await t.test('改名省略保留设置，独立修改和清空不改流水、余额、统计', async () => {
       const before = await snapshot()
@@ -46,7 +47,8 @@ test('负债账单设置：隔离 MySQL 的迁移、资料事务与账务边界'
       assert.deepEqual(billing(account), [31, 10, '2000000'])
       account = await update(account, { statementDay: null, repaymentDay: null, creditLimitMinor: null })
       assert.deepEqual(billing(account), [null, null, null])
-      assert.equal(account.bookBalanceMinor, '-500000')
+      assert.equal(account.bookBalanceMinor, '0')
+      assert.equal(account.debtMinor, null)
       assert.deepEqual(await snapshot(), before)
     })
     await t.test('日期、额度边界及资产误填在原事务内拒绝，失败不改名或写账', async () => {
