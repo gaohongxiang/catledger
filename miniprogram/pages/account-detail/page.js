@@ -529,18 +529,19 @@ function createAccountDetailPage(dependencies) {
   startEditBilling: function (event) {
     const account = this.data.account, field = event.currentTarget.dataset.field
     // 账单日/还款日/额度是固定属性；本期应还/最低/到期日/周期是每期账单快照（补录兜底）。
-    const editable = ['statementDay', 'repaymentDay', 'creditLimit', 'openDate', 'statementDue', 'statementMinimum', 'statementDueDate', 'statementCycle']
+    const editable = ['statementDay', 'repaymentDay', 'creditLimit', 'availableLimit', 'openDate', 'statementDue', 'statementMinimum', 'statementDueDate', 'statementCycle']
     if (!account || account.archived || account.nature !== 'liability' || this.data.saving || !editable.includes(field)) return
     if (!this.data.billingSupported) { this.setData({ errorMessage: billing.UNAVAILABLE }); return }
     const draft = billing.draft(account)
     if (field === 'openDate') {
       const parts = String(draft.openDate || '').split('-')
-      const labels = { statementDay: '账单日', repaymentDay: '还款日', creditLimit: '信用额度', openDate: '开户日期', statementDue: '本期应还', statementMinimum: '最低还款', statementDueDate: '到期还款日', statementCycle: '账单周期' }
+      const labels = { statementDay: '账单日', repaymentDay: '还款日', creditLimit: '信用额度', availableLimit: '可用额度', openDate: '开户日期', statementDue: '本期应还', statementMinimum: '最低还款', statementDueDate: '到期还款日', statementCycle: '账单周期' }
       this.setData({ editingBilling: field, editingBillingLabel: labels[field], billingFieldDraft: '',
         openYearDraft: parts[0] || '', openMonthDraft: parts[1] || '', openDayDraft: parts[2] || '', billingFieldError: '', errorMessage: '' })
       return
     }
     const value = field === 'creditLimit' ? draft.creditLimitYuan
+      : field === 'availableLimit' ? draft.availableLimitYuan
       : field === 'statementDue' ? draft.statementDueYuan
         : field === 'statementMinimum' ? draft.statementMinimumYuan
           : field === 'statementDueDate' ? draft.statementDueDate
@@ -571,6 +572,7 @@ function createAccountDetailPage(dependencies) {
     const draft = billing.draft(account)
     const text = String(this.data.billingFieldDraft || '').trim()
     if (field === 'creditLimit') draft.creditLimitYuan = this.data.billingFieldDraft
+    else if (field === 'availableLimit') draft.availableLimitYuan = this.data.billingFieldDraft
     else if (field === 'statementDue') draft.statementDueYuan = this.data.billingFieldDraft
     else if (field === 'statementMinimum') draft.statementMinimumYuan = this.data.billingFieldDraft
     else if (field === 'openDate') {
