@@ -268,3 +268,25 @@ test('延期还款关联只发送付款与贷款版本，金额分项来自已�
   assert.equal(write.data.version,2);assert.equal(write.data.loanVersion,1);assert.equal(write.data.totalMinor,undefined)
   assert.equal(h.calls.some(c=>c.name==='transactions.create'),false)
 })
+
+test('贷款表单常驻复用：切换"新建↔编辑不同贷款"时 onLoad 必须重置表单初值，不残留上一笔贷款数据', () => {
+  const h = require('./helpers/read-runtime').runtime()
+  const page = h.page('loan-form')
+  // 模拟已编辑过一笔贷款（load 后回填）
+  page.onLoad({ loanId: 'LA' })
+  page.setData({ loan: { loanId: 'LA' }, name: '贷款A', principalYuan: '100000' })
+  page._initialized = true
+  // 同一常驻实例再进"新建贷款"（无 loanId）：必须彻底重置
+  page.onLoad({})
+  assert.equal(page.data.loan, null, '新建时必须清空 loan，不能残留上一笔')
+  assert.equal(page.data.name, '', '新建时名称必须清空')
+  assert.equal(page.data.principalYuan, '', '新建时金额必须清空')
+  assert.equal(page._initialized, false, '必须清除已初始化标记，让 load 按新建重新初始化')
+  // 再编辑另一笔：仍要清除初始化标记以按新参数回填
+  page.onLoad({ loanId: 'LB' })
+  assert.equal(page._initialized, false, '切换编辑另一笔时必须清除初始化标记以便回填新贷款')
+  // 相同参数重复进入不应重置（避免编辑中被无谓清空）
+  page.setData({ name: '正在编辑' })
+  page.onLoad({ loanId: 'LB' })
+  assert.equal(page.data.name, '正在编辑', '参数未变时不应重置表单')
+})

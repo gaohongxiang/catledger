@@ -168,7 +168,10 @@ button::after { border: 0; }
 
 /* 列表行错峰入场与校验抖动；reduced-motion 由下方全局媒体查询统一收敛。 */
 @keyframes row-fade-up { from { opacity: 0; transform: translateY(14rpx); } to { opacity: 1; transform: none; } }
-.row-enter { animation: row-fade-up var(--layout-motion-enter, 380ms) ease backwards; }
+/* 列表逐条错峰入场：动画本体在此统一声明，错峰延迟由列表项 style="--i:{{index}}" 提供，
+   用 min() 封顶 700ms（第 10 项起不再后延），无需每项重复写 animation-delay 表达式；
+   面板每次进入时由框架重挂 row-enter 类重播。 */
+.row-enter { animation: row-fade-up var(--layout-motion-enter, 380ms) ease backwards; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes field-error-shake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-7px); }

@@ -159,8 +159,8 @@
           <view
             wx:for="{{recentTransactions}}"
             wx:key="transactionId"
-            class="timeline-item row-enter"
-            style="animation-delay: {{index < 10 ? index * 70 : 700}}ms"
+            class="timeline-item {{enterOn ? 'row-enter' : ''}}"
+            style="--i:{{index < 10 ? index : 10}}"
             data-index="{{index}}"
             bindtap="editTransaction"
           >

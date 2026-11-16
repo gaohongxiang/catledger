@@ -16,7 +16,7 @@ function panel(id, definition) {
   })
   return theme.component({
     options: { styleIsolation: 'apply-shared' },
-    data: Object.assign({}, definition.data, { panelReady: false, panelVisible: false, panelRefreshing: false, panelRefreshEnabled: typeof definition.onPullDownRefresh === 'function' }),
+    data: Object.assign({}, definition.data, { panelReady: false, panelVisible: false, panelRefreshing: false, panelRefreshEnabled: typeof definition.onPullDownRefresh === 'function', enterOn: true }),
     lifetimes: {
       attached: function () {
         this._panelActive = false
@@ -38,11 +38,24 @@ function panel(id, definition) {
         this._host = host
         this.route = resolveTab(id).route
         // 传入宿主为该二级面板保存的进入参数（如 loanId/accountId），否则空对象。
-        call(definition, 'onLoad', this, (this._host.subpageParams && this._host.subpageParams(id)) || {})
+        this._enterParams = (this._host.subpageParams && this._host.subpageParams(id)) || {}
+        call(definition, 'onLoad', this, this._enterParams)
+        this._hasEntered = true
         call(definition, 'onReady', this)
+      },
+      // 兜底：若面板实例被复用且进入参数已变化（正常换参重进由宿主重建实例），以新参数重入 onLoad。
+      _applyEnterParams: function () {
+        if (!this._host) return
+        const next = (this._host.subpageParams && this._host.subpageParams(id)) || {}
+        const changed = !this._hasEntered || JSON.stringify(this._enterParams || {}) !== JSON.stringify(next)
+        if (!changed) return
+        this._enterParams = next
+        call(definition, 'onLoad', this, next)
+        this._hasEntered = true
       },
       activate: function () {
         if (this._panelActive || this._panelDisposed || !this._host) return
+        this._applyEnterParams()
         this._panelActive = true
         return this.onShow()
       },
@@ -53,22 +66,44 @@ function panel(id, definition) {
         this.setData({ panelVisible: false })
         call(definition, 'onHide', this)
       },
+      // 渲染后回调：优先 wx.nextTick（小程序组件环境），其后退兜，二者皆无则同步执行。
+      _nextFrame: function (fn) {
+        if (typeof wx !== 'undefined' && wx && typeof wx.nextTick === 'function') wx.nextTick(fn)
+        else if (typeof setTimeout === 'function') setTimeout(fn, 0)
+        else fn()
+      },
       onShow: function () {
         if (!this._panelActive || this._panelDisposed) return
         const activation = {}
         this._panelActivation = activation
-        this.setData({ panelVisible: false })
+        // 先同步清屏并摘下入场动画类：同一批次内旧会话内容立即让位，避免换会话/刷新时闪现上一份数据。
+        this.setData({ panelVisible: false, enterOn: false })
         const result = call(definition, 'onShow', this)
-        // 先提交业务同步清屏，再开放缓存面板；不能依赖父子 setData 跨组件原子呈现。
-        this.setData({}, () => {
-          if (this._panelActive && !this._panelDisposed && this._panelActivation === activation) this.setData({ panelVisible: true })
+        const stillCurrent = () => this._panelActive && !this._panelDisposed && this._panelActivation === activation
+        // 渲染后一次性开门并挂回入场动画类：本帧之前已渲染过 panelVisible:false / enterOn:false，
+        // 此处把它们翻成 true，class 从无到有被渲染层重新提交，列表逐条入场动画即可重播。
+        // 每次进入（activate）都会走到这里，因此「每次进入列表都错落滑入」是面板框架的统一能力，业务零感知。
+        // 同时开门不依赖空 setData({}) 回调（空 patch 会被基础库跳过渲染、回调不保证执行，会使面板永久空白）。
+        this._nextFrame(() => {
+          if (!stillCurrent()) return
+          const patch = {}
+          if (!this.data.panelVisible) patch.panelVisible = true
+          if (!this.data.enterOn) patch.enterOn = true
+          if (Object.keys(patch).length) this.setData(patch)
         })
         return result
       },
       getTabBar: function () { return this._host && this._host.getTabBar() },
       requestLogin: function (afterLogin) {
+        const app = typeof getApp === 'function' ? getApp() : null
+        // 已登录：直接放行 afterLogin（不能让 _panelActive 的短暂 false 或 tab bar 的 activePanel 判等把业务加载吞掉，
+        // 否则常驻面板快速切换参数时，最后一次 onShow 的加载可能永远不执行，页面停在旧数据或加载中）。
+        if (app && typeof app.hasLoginApproval === 'function' && app.hasLoginApproval()) {
+          if (typeof afterLogin === 'function') afterLogin()
+          return
+        }
         const bar = this.getTabBar()
-        if (this._panelActive && bar) bar.requestLogin({ afterLogin })
+        if (bar) bar.requestLogin({ afterLogin })
       },
       refreshPanel: function () {
         if (!this._panelActive || this.data.panelRefreshing) return

@@ -15,7 +15,7 @@
   </view>
 
   <view wx:if="{{visibleCategories.length}}" class="category-list">
-    <block wx:for="{{visibleCategories}}" wx:key="id"><view class="category-row {{draggingCategoryId === item.id ? 'category-row-dragging' : ''}}" style="{{draggingCategoryId === item.id ? dragStyle : ''}}" data-id="{{item.id}}" bindtap="tapCategory" hover-class="category-row-active" role="button" aria-label="{{item.name}}">
+    <block wx:for="{{visibleCategories}}" wx:key="id"><view class="category-row {{enterOn ? 'row-enter' : ''}} {{draggingCategoryId === item.id ? 'category-row-dragging' : ''}}" style="--i:{{index < 10 ? index : 10}};{{draggingCategoryId === item.id ? dragStyle : ''}}" data-id="{{item.id}}" bindtap="tapCategory" hover-class="category-row-active" role="button" aria-label="{{item.name}}">
       <category-tile size="small" hide-name name="{{item.name}}" system-key="{{item.systemKey}}" />
       <view class="category-copy"><view class="category-name-line"><text class="category-name">{{item.name}}</text><view wx:if="{{item.children.length}}" class="category-expand" aria-hidden="true"><chevron-icon direction="{{expandedCategories[item.id] ? 'down' : 'right'}}" size="{{22}}" /></view></view><text class="category-kind-label">{{item.children.length ? item.children.length + ' 个子类' : '可直接记账'}}</text></view>
       <view class="category-edit" data-id="{{item.id}}" catchtap="openEdit" aria-role="button" aria-label="编辑 {{item.name}}"><image class="category-edit-icon" src="/assets/icons/pencil.svg" mode="aspectFit" /></view>
@@ -23,7 +23,7 @@
       <view class="category-drag-handle" data-index="{{item.positionIndex}}" data-id="{{item.id}}" catchtouchstart="startCategoryDrag" catchtouchmove="moveCategoryDrag" catchtouchend="endCategoryDrag" catchtouchcancel="cancelCategoryDrag" role="button" aria-label="拖动调整 {{item.name}} 的排序"><view class="category-drag-lines" aria-hidden="true"></view></view>
     </view>
     <view wx:if="{{expandedCategories[item.id]}}" class="category-children">
-      <view wx:for="{{item.children}}" wx:for-item="child" wx:key="id" class="category-row category-child {{draggingCategoryId === child.id ? 'category-row-dragging' : ''}}" style="{{draggingCategoryId === child.id ? dragStyle : ''}}" data-id="{{child.id}}" bindtap="openEdit">
+      <view wx:for="{{item.children}}" wx:for-item="child" wx:key="id" class="category-row category-child {{enterOn ? 'row-enter' : ''}} {{draggingCategoryId === child.id ? 'category-row-dragging' : ''}}" style="--i:{{index < 10 ? index : 10}};{{draggingCategoryId === child.id ? dragStyle : ''}}" data-id="{{child.id}}" bindtap="openEdit">
         <category-tile size="small" hide-name name="{{child.name}}" system-key="{{child.systemKey}}" /><view class="category-copy"><text class="category-name">{{child.name}}</text></view>
         <view class="category-edit" data-id="{{child.id}}" catchtap="openEdit" aria-role="button" aria-label="编辑 {{child.name}}"><image class="category-edit-icon" src="/assets/icons/pencil.svg" mode="aspectFit" /></view>
         <view class="category-edit" data-id="{{child.id}}" catchtap="setArchived" aria-role="button" aria-label="停用 {{child.name}}"><image class="category-edit-icon" src="/assets/icons/trash.svg" mode="aspectFit" /></view>
@@ -40,7 +40,7 @@
       <view class="archived-toggle-end"><text class="money-number">{{archivedCategories.length}}</text><chevron-icon direction="{{archivedExpanded ? 'down' : 'right'}}" size="{{24}}" /></view>
     </view>
     <view wx:if="{{archivedExpanded}}" class="archived-list">
-      <view wx:for="{{archivedCategories}}" wx:key="id" class="category-row category-row-archived" data-id="{{item.id}}" bindtap="setArchived" hover-class="category-row-active" role="button" aria-label="查看已停用分类 {{item.name}}"><category-tile size="small" hide-name name="{{item.name}}" system-key="{{item.systemKey}}" /><view class="category-copy"><text class="category-name">{{item.displayName}}</text><text class="category-kind-label">已停用</text></view><chevron-icon size="{{26}}" /></view>
+      <view wx:for="{{archivedCategories}}" wx:key="id" class="category-row category-row-archived {{enterOn ? 'row-enter' : ''}}" style="--i:{{index < 10 ? index : 10}}" data-id="{{item.id}}" bindtap="setArchived" hover-class="category-row-active" role="button" aria-label="查看已停用分类 {{item.name}}"><category-tile size="small" hide-name name="{{item.name}}" system-key="{{item.systemKey}}" /><view class="category-copy"><text class="category-name">{{item.displayName}}</text><text class="category-kind-label">已停用</text></view><chevron-icon size="{{26}}" /></view>
     </view>
   </view>
 

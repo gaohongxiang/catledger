@@ -61,7 +61,6 @@ return Object.assign({
     netText: '¥0.00',
     netClass: 'amount-neutral',
     transactions: [],
-    staggerOn: true,
     nextCursor: null,
     accountFilterIndex: 0,
     returnAccountId: '',
@@ -247,7 +246,7 @@ return Object.assign({
           : null
         const labeled = attachDayLabels(rows, lastDay)
         const refreshed = !append && !snapshot ? deleteRevision : self._deleteRefreshRevision
-        const patch = { hasLoaded: true, nextCursor: result.nextCursor, errorMessage: deleteFeedback.needsRefresh(self, app, refreshed) ? deleteFeedback.refreshMessage : snapshot ? '正在更新，当前显示上次结果' : '', staggerOn: !append }
+        const patch = { hasLoaded: true, nextCursor: result.nextCursor, errorMessage: deleteFeedback.needsRefresh(self, app, refreshed) ? deleteFeedback.refreshMessage : snapshot ? '正在更新，当前显示上次结果' : '' }
         if (append) labeled.forEach((row, index) => { patch['transactions[' + (self.data.transactions.length + index) + ']'] = row })
         else {
           patch.transactions = labeled
@@ -364,7 +363,8 @@ return Object.assign({
     if (!accountMode || !this.data.returnAccountId || this.data.importFilter ||
         this.data.deleting || this.data.selectingAll || this._returningToAccount || !app.hasLoginApproval()) return
     this._returningToAccount = true
-    wx.navigateBack({ delta: 1, fail: () => { this._returningToAccount = false; wx.showToast({ title: '返回失败，请重试', icon: 'none' }) } })
+    this._returningToAccount = true
+    require('../../shell/router').back()
   },
 
   changeCategoryFilter: function (event) {

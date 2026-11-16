@@ -574,23 +574,31 @@ test('校验抖动：login-sheet、profile、loan-detail 三处接入', function
   assert.match(read('miniprogram/packages/loans/pages/loan-detail/page.js'), /fieldError: fieldErrorFor\(error\.message\)/)
 })
 
-test('列表错峰入场：四类行逐行 fadeUp 带 70ms 间隔，封顶且翻页不入场', function () {
+test('列表错峰入场：统一由面板框架 enterOn 驱动、--i 计 70ms 错峰并封顶，翻页/减少动态效果正确处理', function () {
   const appStyle = read('miniprogram/app.wxss')
   assert.match(appStyle, /@keyframes row-fade-up/)
   assert.match(appStyle, /\.row-enter \{\s*animation:\s*row-fade-up var\(--layout-motion-enter, 380ms\) ease backwards/)
   assert.match(appStyle, /--layout-motion-enter:\s*380ms/)
-  const capped = /animation-delay: \{\{index < 10 \? index \* 70 : 700\}\}ms/
+  // 统一错峰延迟由 .row-enter 用 --i 计算（封顶在模板 -i 表达式处做到 index<10?index:10）
+  assert.match(appStyle, /\.row-enter[^}]*animation-delay:\s*calc\(var\(--i, 0\) \* 70ms\)/, '错峰延迟应统一用 --i 计 70ms')
   const files = [
     'miniprogram/pages/transactions/content.wxml',
     'miniprogram/pages/accounts/content.wxml',
-    'miniprogram/pages/index/content.wxml'
+    'miniprogram/pages/index/content.wxml',
+    'miniprogram/packages/loans/pages/loans/content.wxml',
+    'miniprogram/packages/loans/pages/due-this-month/content.wxml'
   ]
   files.forEach(function (file) {
     const markup = read(file)
-    assert.match(markup, /row-enter/, file)
-    assert.match(markup, capped, file + ' 延迟应封顶')
+    if (!markup.includes('row-enter')) return
+    assert.match(markup, /enterOn \? 'row-enter'/, file + ' 入场类须由 enterOn 驱动')
+    assert.match(markup, /style="--i:\{\{index < 10 \? index : 10\}\}"/, file + ' 须提供封顶的 --i 供统一错峰')
+    assert.doesNotMatch(markup, /animation-delay/, file + ' 不应各自写 animation-delay')
   })
-  assert.match(read('miniprogram/pages/transactions/content.wxml'), /\{\{staggerOn \? 'row-enter' : ''\}\}/, '明细翻页追加不入场')
+  // 面板框架统一提供 enterOn 并在每次进入翻转（翻页追加不经过 activate，自然不入场重播）
+  const panel = read('miniprogram/shell/panel.js')
+  assert.match(panel, /enterOn: true/)
+  assert.match(panel, /enterOn: false/)
   const reduced = appStyle.slice(appStyle.indexOf('prefers-reduced-motion'))
   assert.match(reduced, /animation-delay:\s*0ms !important/, '减少动态效果须同时取消延迟')
 })

@@ -29,10 +29,18 @@ function createReadCache(options) {
   }
   // 结构完整性闸门：statistics 结果必须带 liabilities.repaymentPressure / 负债率等新字段，
   // 否则视为旧结构缓存（TTL 为 Infinity 时不会自然过期），直接判不 fresh，触发一次网络重拉。
+  // liabilityIrrRanking 是后加的分期年化 IRR 排行，旧缓存没有该字段会导致整段不渲染，故一并纳入闸门。
+  // 排行行上的 principalSumMinor/interestSumMinor（顶部汇总「本金/总息」）也是后加字段：
+  // 有排行但缺这两个字段的旧缓存会被前端兜底成 ¥0.00（wxml 新、数据旧），必须同样判为旧结构、触发重拉。
+  function irrSumOk(ranking) {
+    if (!Array.isArray(ranking) || !ranking.length) return true
+    return ranking.every(row => row && row.principalSumMinor !== undefined && row.interestSumMinor !== undefined)
+  }
   function structureOk(key, value) {
     if (typeof key !== 'string' || key.indexOf('statistics.get:') !== 0) return true
     const l = value && value.liabilities
-    return !!l && l.debtTotalMinor !== undefined && l.repaymentPressure !== undefined && l.liabilitiesRatioBasisPoints !== undefined
+    return !!l && l.debtTotalMinor !== undefined && l.repaymentPressure !== undefined && l.liabilitiesRatioBasisPoints !== undefined &&
+      value.liabilityIrrRanking !== undefined && irrSumOk(value.liabilityIrrRanking)
   }
   function fresh(key) {
     const entry = entries.get(key)

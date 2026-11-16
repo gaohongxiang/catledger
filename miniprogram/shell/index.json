@@ -24,5 +24,17 @@
     "repayment-entry-panel": "/packages/loans/pages/repayment-entry/panel",
     "installment-sources-panel": "/packages/loans/pages/installment-sources/panel",
     "due-this-month-panel": "/packages/loans/pages/due-this-month/panel"
+  },
+  "componentPlaceholder": {
+    "import-history-panel": "view",
+    "loans-panel": "view",
+    "loan-detail-panel": "view",
+    "loan-form-panel": "view",
+    "loan-payment-panel": "view",
+    "loan-plan-panel": "view",
+    "loan-link-panel": "view",
+    "repayment-entry-panel": "view",
+    "installment-sources-panel": "view",
+    "due-this-month-panel": "view"
   }
 }

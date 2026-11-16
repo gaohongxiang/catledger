@@ -78,7 +78,8 @@ function openSubpageUrl(url, options) {
   if (host && typeof host.openSubpage === 'function') {
     if (options && options.success) options.success()
     if (options && options.complete) options.complete()
-    host.openSubpage(id, params)
+    const panelOptions = options && (options.rebuild || options.replace) ? { rebuild: options.rebuild, replace: options.replace } : undefined
+    host.openSubpage(id, params, panelOptions)
     return true
   }
   // 宿主不在栈：整页兜底，保留原始 URL（含 query），legacyRedirect 会再带回宿主。
@@ -87,16 +88,27 @@ function openSubpageUrl(url, options) {
 }
 
 // 从任意页面/面板打开二级页：优先交给宿主面板（底栏常驻），宿主不在则退回整页。
-function openSubpage(id, params) {
+function openSubpage(id, params, options) {
   if (!isSubpage(id)) return false
   const pages = getCurrentPages()
   const index = pages.findIndex(page => page.route === HOST_ROUTE)
   const host = pages[index]
-  if (host && typeof host.openSubpage === 'function') { host.openSubpage(id, params); return true }
-  // 宿主不在栈：整页兜底（legacyRedirect 会再带回宿主）。
+  if (host && typeof host.openSubpage === 'function') { host.openSubpage(id, params, options); return true }
+  // 宿主不在栈：整页兜底（legacyRedirect 会再带回宿主），把进入参数拼进 query 以保证兜底也能带参。
   const { subpages } = require('./tabs')
-  wx.navigateTo({ url: '/' + subpages[id].route })
+  const query = Object.keys(params || {}).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k])).join('&')
+  wx.navigateTo({ url: '/' + subpages[id].route + (query ? '?' + query : '') })
   return false
 }
 
-module.exports = { openTab, legacyPage, legacyRedirect, openSubpage, openSubpageUrl }
+// 面板内"取消/返回"：交给宿主面板返回（出栈），不要用原生 navigateBack 退页面栈。
+function back() {
+  const pages = getCurrentPages()
+  const index = pages.findIndex(page => page.route === HOST_ROUTE)
+  const host = pages[index]
+  if (host && typeof host.back === 'function') { host.back(); return true }
+  wx.navigateBack({ delta: 1 })
+  return false
+}
+
+module.exports = { openTab, legacyPage, legacyRedirect, openSubpage, openSubpageUrl, back }

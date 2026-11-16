@@ -149,8 +149,28 @@ test('统计旧结构缓存（缺 repaymentPressure/负债率）不命中 fresh�
   // TTL Infinity，但结构不完整 -> peek 不返回、isFresh 为 false
   assert.equal(cache.peek(key), null, '旧结构不应命中')
   // 再读应触发第二次加载（重拉），返回完整结构
-  const full = { summary: { incomeMinor: '0', expenseMinor: '0' }, cashFlowTrend: [], liabilities: { debtTotalMinor: '1000', liabilitiesRatioBasisPoints: 5000, repaymentPressure: { monthDueMinor: '0' }, accounts: [] } }
+  const full = { summary: { incomeMinor: '0', expenseMinor: '0' }, cashFlowTrend: [], liabilityIrrRanking: [], liabilities: { debtTotalMinor: '1000', liabilitiesRatioBasisPoints: 5000, repaymentPressure: { monthDueMinor: '0' }, accounts: [] } }
   await cache.read(key, policy, async () => { calls++; return full })
   assert.equal(calls, 2, '旧结构未命中，触发了重拉')
   assert.ok(cache.peek(key), '完整结构可命中')
+})
+
+test('统计旧缓存：IRR 排行行缺 principalSumMinor/interestSumMinor 视为旧结构，强制重拉', async () => {
+  const cache = createReadCache(), key = stableKey('statistics.get', { month: '2026-11' }), policy = READ_POLICIES['statistics.get']
+  const base = { summary: { incomeMinor: '0', expenseMinor: '0' }, cashFlowTrend: [], liabilities: { debtTotalMinor: '1000', liabilitiesRatioBasisPoints: 5000, repaymentPressure: { monthDueMinor: '0' }, accounts: [] } }
+  // 旧数据：有排行，但行上没有汇总字段（前端会兜底成 ¥0.00）。
+  const stale = Object.assign({}, base, { liabilityIrrRanking: [{ accountId: 'a', accountName: '微粒贷', planCount: 9, plans: [] }] })
+  let calls = 0
+  await cache.read(key, policy, async () => { calls++; return stale })
+  assert.equal(cache.peek(key), null, '缺汇总字段的旧排行不应命中 fresh')
+  // 新数据：行上带汇总字段。
+  const freshValue = Object.assign({}, base, { liabilityIrrRanking: [{ accountId: 'a', accountName: '微粒贷', planCount: 9, principalSumMinor: '1000000', interestSumMinor: '86220', plans: [] }] })
+  await cache.read(key, policy, async () => { calls++; return freshValue })
+  assert.equal(calls, 2, '旧排行未命中，触发重拉')
+  assert.ok(cache.peek(key), '新结构可命中')
+  // 空排行不受影响（无行可缺）。
+  const emptyCache = createReadCache()
+  const empty = Object.assign({}, base, { liabilityIrrRanking: [] })
+  await emptyCache.read(key, policy, async () => empty)
+  assert.ok(emptyCache.peek(key), '空排行视为结构完整')
 })

@@ -6,6 +6,9 @@ loans-panel, loan-detail-panel, loan-form-panel, loan-payment-panel, loan-plan-p
 loan-link-panel, repayment-entry-panel, installment-sources-panel, due-this-month-panel { display: block; height: 100%; }
 
 .shell-panel { height: 100%; }
+/* 主 Tab 面板底部：为常驻固定底栏预留空间，否则列表最后一项会被底栏盖住、滑不到底。
+   二级页面板（.shell-subpage）走 .subpage-body 自己的底部留白，这里不重复处理。 */
+.shell-tab-panel { box-sizing: border-box; padding-bottom: calc(116rpx + env(safe-area-inset-bottom)); }
 
 /* 二级页面板：顶部返回条 + 内容区。底栏常驻在 shell 最下方。 */
 .shell-subpage { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
@@ -25,4 +28,4 @@ loan-link-panel, repayment-entry-panel, installment-sources-panel, due-this-mont
   transform: rotate(45deg);
 }
 .subpage-title { margin-left: 8rpx; font-size: var(--font-title, 36rpx); font-weight: 500; }
-.subpage-body { flex: 1 1 auto; min-height: 0; }
+.subpage-body { flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding-bottom: calc(116rpx + env(safe-area-inset-bottom)); }

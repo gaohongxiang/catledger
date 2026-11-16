@@ -66,8 +66,8 @@
     <text wx:if="{{item.dayLabel}}" class="detail-group content-inset">{{item.dayLabel}}</text>
     <view
       id="transaction-row-{{index}}"
-      class="detail-item content-inset {{staggerOn ? 'row-enter' : ''}}"
-      style="animation-delay: {{index < 10 ? index * 70 : 700}}ms"
+      class="detail-item content-inset {{enterOn ? 'row-enter' : ''}}"
+      style="--i:{{index < 10 ? index : 10}}"
       data-index="{{index}}"
       bindtap="editTransaction"
     >

@@ -24,7 +24,8 @@ function fixture() {
   const host = instance(h.load('shell/host').createHost())
   host.route = 'shell/index'
   const nodes = new Map()
-  const bar = { data: {}, setData(patch) { Object.assign(this.data, patch) }, closeEntry() {} }
+  const bar = { data: {}, setData(patch) { Object.assign(this.data, patch) }, closeEntry() {},
+    requestLogin(options) { const after = options && options.afterLogin; if (typeof after === 'function') after() } }
   nodes.set('#main-tabs', bar)
   host.selectComponent = selector => nodes.get(selector)
   h.currentPages = [host]
@@ -195,6 +196,10 @@ test('子组件先就绪再触发宿主onLoad时保留注册，卸载后忽略�
 
 test('缓存面板先清理旧会话再开放显示，快速切走后迟到渲染回调不能重新开放', () => {
   const { h } = fixture()
+  // 面板开门依赖渲染后回调（wx.nextTick 语义），这里把 nextTick 变成可手动驱动的队列，
+  // 以便断言「同步清屏 → 渲染提交后开门」的真实时序；也顺带证明开门不依赖空 setData 回调。
+  const pendingTicks = []
+  h.wx.nextTick = fn => { pendingTicks.push(fn) }
   let owner = '甲'
   const definition = h.load('shell/panel').panel('profile', {
     data: { owner: '' }, onShow() { this.setData({ owner }) }
@@ -204,23 +209,217 @@ test('缓存面板先清理旧会话再开放显示，快速切走后迟到渲�
   definition.lifetimes.attached.call(component)
   component.connectHost({ getTabBar: () => null })
   component.activate()
+  pendingTicks.shift()()
   assert.equal(component.data.panelVisible, true)
   component.deactivate()
   owner = '乙'
-  const commits = []
-  const setData = component.setData
-  component.setData = function (patch, done) {
-    setData.call(this, patch)
-    if (done) commits.push(done)
-  }
   component.activate()
+  // 业务同步 setData 已完成，但渲染后回调尚未执行：面板此刻必须先保持隐藏（清屏屏障）。
   assert.equal(component.data.owner, '乙')
   assert.equal(component.data.panelVisible, false, '业务同步清屏未确认渲染前不能显示')
   component.deactivate()
-  commits.shift()()
+  pendingTicks.shift()()
   assert.equal(component.data.panelVisible, false, '迟到回调不能重新开放隐藏面板')
   component.activate()
-  commits.shift()()
+  pendingTicks.shift()()
   assert.equal(component.data.panelVisible, true)
   assert.equal(component.data.owner, '乙')
+
+  // 回归：开门动作绝不依赖空 setData({}) 回调——该回调在真实基础库可能不执行。
+  // 若 onShow 仍走「空 setData 回调开门」，把空 setData 回调设为不触发时面板将永远空白。
+  const realSetData = component.setData
+  let emptyPatchCallbacks = 0
+  component.setData = function (patch, done) {
+    if (done && Object.keys(patch).length === 0) { emptyPatchCallbacks += 1; return }
+    return realSetData.call(this, patch, done)
+  }
+  component.deactivate()
+  component.activate()
+  pendingTicks.shift()()
+  assert.equal(component.data.panelVisible, true, '开门不能依赖空 setData 回调也能生效')
+  assert.equal(emptyPatchCallbacks, 0, 'onShow 不应再用空 setData({}) 当渲染屏障')
+})
+
+test('账户详情面板：从列表进入后必须真的显示账户内容（不依赖空 setData 回调）', async () => {
+  const { h, host, mount } = fixture()
+  // 模拟真实基础库：空 patch 的 setData 回调不执行（曾导致 panelVisible 永远 false、整页空白）。
+  const realNext = h.wx.nextTick
+  h.wx.nextTick = fn => { fn() }
+  h.accounts = () => [{ accountId: 'account-a', name: '合成账户', type: 'bank', nature: 'asset', archived: false, displayBalanceMinor: '10000', bookBalanceMinor: '10000' }]
+  // 始终返回完整列表，避免测试夹具的读缓存「未变更」优化影响本用例关注的可见性断言。
+  h.respond = (action) => action === 'accounts.list' ? { ok: true, data: { accounts: h.accounts() } } : undefined
+  const business = h.load('pages/account-detail/page').createAccountDetailPage({
+    app: h.app, wx: h.wx, api: h.api, themeService: h.load('theme/service')
+  })
+  // 进入方式与真实一致：宿主先有 accounts 面板并处于前台，再 openSubpage 到账户详情。
+  host.selectTab('accounts')
+  mount('accounts', h.load('pages/accounts/page'))
+  host.selectTab('accounts')
+  host.openSubpage('account-detail', { accountId: 'account-a' })
+  const { component } = mount('account-detail', business)
+  // 轮询等待业务读取完成（并行负载下固定 sleep 不可靠），最多 2s。
+  const deadline = Date.now() + 2000
+  while (Date.now() < deadline && !component.data.account && !component.data.errorMessage) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.equal(component.data.accountId, 'account-a')
+  assert.equal(component.data.panelVisible, true, '账户详情面板必须可见，否则内容区整片空白')
+  assert.ok(component.data.account && component.data.account.name === '合成账户', '账户内容必须加载出来')
+  assert.equal(component.data.errorMessage, '')
+  h.wx.nextTick = realNext
+})
+
+test('常驻二级面板再次进入时按最新参数重新同步，且换参数先离开以作废旧加载（不复用上一个账户）', () => {
+  const { h } = fixture()
+  const params = { accountId: 'acc-1' }
+  const events = []
+  // 业务：onLoad 落参数；onShow 按当前参数"加载"；onHide 结束读会话（真实 page 里 pageReadSession.end 使旧请求失效）
+  const definition = h.load('shell/panel').panel('account-detail', {
+    data: { accountId: '', panelVisible: false },
+    onLoad(query) { events.push('load:' + (query && query.accountId)); this.setData({ accountId: String(query && query.accountId || '') }) },
+    onShow() { events.push('show:' + this.data.accountId) },
+    onHide() { events.push('hide:' + this.data.accountId) }
+  })
+  const component = instance(definition, true)
+  component.triggerEvent = () => {}
+  definition.lifetimes.attached.call(component)
+  const host = { getTabBar: () => null, subpageParams: (id) => (id === 'account-detail' ? Object.assign({}, params) : {}) }
+  component.connectHost(host)
+  component.activate()
+  assert.equal(component.data.accountId, 'acc-1')
+
+  // 路径A：回列表再进（宿主 selectTab -> activate）换到 acc-2
+  component.deactivate()
+  params.accountId = 'acc-2'
+  component.activate()
+  assert.equal(component.data.accountId, 'acc-2', '再次进入必须切到新的 accountId')
+  assert.ok(events.includes('hide:acc-1'), '换参数进入前必须先 onHide（结束旧读会话、作废旧加载）')
+  assert.ok(events.includes('show:acc-2'), 'onShow 必须按新参数加载')
+
+  // 路径B：面板被复用且参数已变时，activate 必须按新参数重入 onLoad（正常换参重进由宿主重建实例，这里是兜底路径）
+  component.deactivate()
+  params.accountId = 'acc-3'
+  component.activate()
+  assert.equal(component.data.accountId, 'acc-3', '参数变化后再次激活必须切到新 accountId')
+  assert.equal(component.data.panelVisible, true, '重进后仍可见')
+
+  // 参数不变时再次 activate 不应重复加载副作用
+  component.deactivate()
+  const before = events.length
+  component.activate()
+  assert.equal(component.data.accountId, 'acc-3')
+  const extra = events.slice(before)
+  assert.ok(!extra.some(e => e.startsWith('hide:')), '参数未变时不应重复 onHide')
+  assert.ok(!extra.some(e => e.startsWith('load:')), '参数未变时不应重复 onLoad')
+  assert.ok(extra.includes('show:acc-3'), '激活仍应 onShow 刷新')
+})
+
+test('面板每次进入都把入场动画开关 enterOn 由 true 翻到 false 再回 true（列表逐条入场可重播）', () => {
+  const { h } = fixture()
+  const ticks = []
+  h.wx.nextTick = fn => ticks.push(fn)
+  const definition = h.load('shell/panel').panel('profile', { data: {}, onShow() {} })
+  const component = instance(definition, true)
+  component.triggerEvent = () => {}
+  definition.lifetimes.attached.call(component)
+  component.connectHost({ getTabBar: () => null })
+  component.activate()          // 首帧：同步设为 false
+  assert.equal(component.data.enterOn, false, '进入瞬间应摘掉入场类')
+  while (ticks.length) ticks.shift()()
+  assert.equal(component.data.enterOn, true, '渲染后应挂回入场类以重播动画')
+
+  // 再次进入（常驻面板复用的典型场景）
+  component.deactivate()
+  assert.equal(component.data.enterOn, true)
+  component.activate()
+  assert.equal(component.data.enterOn, false, '每次进入都必须重新翻到 false')
+  while (ticks.length) ticks.shift()()
+  assert.equal(component.data.enterOn, true)
+})
+
+test('二级页连续返回逐级退出且不来回切（返回出栈不能再把当前页压回栈）', () => {
+  const { host, mount } = fixture()
+  // 模拟：accounts(主) -> account-detail -> loan-form，再连续 back
+  const tabs = { 'accounts': {}, 'account-detail': {}, 'loan-form': {} }
+  host.selectTab('accounts')
+  mount('accounts', tabs['accounts'])
+  host.selectTab('accounts')
+  // 进账户详情
+  host.openSubpage('account-detail', { accountId: 'a1' })
+  mount('account-detail', tabs['account-detail'])
+  assert.equal(host.data.activeTab, 'account-detail')
+  // 进贷款表单
+  host.openSubpage('loan-form', { accountId: 'a1' })
+  mount('loan-form', tabs['loan-form'])
+  assert.equal(host.data.activeTab, 'loan-form')
+  const seen = []
+  // 逐级返回：loan-form -> account-detail -> accounts，不能来回切
+  host.back(); seen.push(host.data.activeTab)
+  host.back(); seen.push(host.data.activeTab)
+  host.back(); seen.push(host.data.activeTab)
+  assert.deepEqual(seen, ['account-detail', 'accounts', 'home'], '连续返回必须逐级退出到 home，不能在两页间来回切')
+  assert.equal((host._backStack || []).length, 0, '返回后栈必须清空')
+})
+
+test('保存后以 replace+rebuild 打开详情：表单不入栈、详情用全新实例（不残留上一笔数据），返回回到表单来源', () => {
+  const { h, host, mount } = fixture()
+  const ticks = []; h.wx.nextTick = fn => ticks.push(fn)
+  host.selectTab('accounts'); mount('accounts', {})
+  host.selectTab('accounts')
+  host.openSubpage('account-detail', { accountId: 'a1' }); mount('account-detail', {})
+  // 先看过上一笔贷款详情（制造旧实例残留）
+  host.openSubpage('loan-detail', { loanId: 'OLD' }); mount('loan-detail', {})
+  const oldInstance = host._panels['loan-detail']
+  // 回来源、进贷款表单
+  host.back()
+  host.openSubpage('loan-form', { accountId: 'a1' }); mount('loan-form', {})
+  assert.equal(host.data.activeTab, 'loan-form')
+  const stackBefore = JSON.stringify(host._backStack)
+  // 保存成功：replace+rebuild 打开 loan-detail（不进栈 + 卸载重建，避免先闪旧详情）
+  host.openSubpage('loan-detail', { loanId: 'L1' }, { replace: true, rebuild: true })
+  assert.equal(host.data.mounted['loan-detail'], false, 'rebuild 必须卸载旧详情实例')
+  while (ticks.length) ticks.shift()()
+  assert.equal(host.data.activeTab, 'loan-detail')
+  assert.equal(JSON.stringify(host._backStack), stackBefore, 'replace 不应把表单压回栈，栈保持其来源')
+  assert.notEqual(host._panels['loan-detail'], oldInstance, '必须是全新详情实例，不复用上一笔的旧实例')
+  // 详情返回应回到表单来源（账户详情），不是表单、不是首页
+  host.back()
+  assert.equal(host.data.activeTab, 'account-detail')
+})
+
+test('同一二级页换参数重进：宿主卸载并重建面板实例（不以旧实例就地复用，避免残留旧加载/数据）', () => {
+  const { h, host, mount } = fixture()
+  // 用手动驱动 nextTick 的队列
+  const ticks = []
+  h.wx.nextTick = fn => ticks.push(fn)
+  host.selectTab('accounts'); mount('accounts', {})
+  host.selectTab('accounts')
+  host.openSubpage('loan-detail', { loanId: 'L1' }); const first = mount('loan-detail', {}).component
+  assert.equal(host.data.activeTab, 'loan-detail')
+  assert.equal(host.activePanel(), first)
+  // 换参数重进同一页
+  host.openSubpage('loan-detail', { loanId: 'L2' })
+  assert.equal(host.data.mounted['loan-detail'], false, '换参重进应先把面板卸载（mounted=false）')
+  assert.equal(host.activePanel(), undefined, '旧实例应被移出 _panels')
+  // 驱动重建 tick
+  while (ticks.length) ticks.shift()()
+  assert.equal(host.data.mounted['loan-detail'], true, '下一帧重新挂载')
+})
+
+test('openSubpage({rebuild:true})：无论是否同页都强制卸载重建目标面板（新建贷款每次全新实例）', () => {
+  const { h, host, mount } = fixture()
+  const ticks = []
+  h.wx.nextTick = fn => ticks.push(fn)
+  host.selectTab('accounts'); mount('accounts', {})
+  host.selectTab('accounts')
+  // 先打开贷款详情（activeTab=loan-detail）
+  host.openSubpage('loan-detail', { loanId: 'L1' }); mount('loan-detail', {})
+  assert.equal(host.data.activeTab, 'loan-detail')
+  // 从 loan-detail 打开 loan-form 并 rebuild（跨页，非同一 activeTab）
+  host.openSubpage('loan-form', { accountId: 'a1' }, { rebuild: true })
+  assert.equal(host.data.mounted['loan-form'], false, 'rebuild 必须先把目标面板卸载（即使目标不是当前页）')
+  assert.equal(host._panels['loan-form'], undefined, '目标面板旧实例应移出 _panels')
+  while (ticks.length) ticks.shift()()
+  assert.equal(host.data.mounted['loan-form'], true, '下一帧重新挂载')
+  assert.equal(host.data.activeTab, 'loan-form')
 })

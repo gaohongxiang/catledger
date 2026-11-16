@@ -61,10 +61,10 @@ function createHost() {
       if (previous && this.data.activeTab !== next.id) previous.deactivate()
       // 返回栈：进入二级页时记录来源（便于返回），进入主 tab 时清空栈。
       this._backStack = this._backStack || []
-      if (isSubpage(next.id)) {
+      if (isSubpage(next.id) && !(options && options.fromBack)) {
         const from = options && options.from ? options.from : this.data.activeTab
         if (from && from !== next.id) this._backStack.push(from)
-      } else {
+      } else if (!isSubpage(next.id)) {
         this._backStack = []
       }
       this.setData({ activeTab: next.id, navTitle: next.title, ['mounted.' + next.id]: true })
@@ -74,25 +74,46 @@ function createHost() {
       const current = this.activePanel()
       if (this._shellVisible && current) current.activate()
     },
-    // 二级页返回：回到来源页；没有来源时回 parent。
+    // 二级页返回：回到来源页；没有来源时回 parent。返回是出栈，不能再把当前页压回栈（否则来回切退不出去）。
     back: function () {
       this._backStack = this._backStack || []
       const prev = this._backStack.pop()
       const id = this.data.activeTab
       const target = prev || (subpages[id] ? subpages[id].parent : 'home')
-      this.selectTab(target)
+      this.selectTab(target, { fromBack: true })
     },
     // 打开二级页（供面板/页面调用）：确保宿主在栈顶，切到该面板；params 传给面板 onLoad。
-    openSubpage: function (id, params) {
+    openSubpage: function (id, params, options) {
       if (!isSubpage(id)) return
       this._subpageParams = this._subpageParams || {}
       this._subpageParams[id] = params || {}
+      const replace = Boolean(options && options.replace)
+      const rebuild = Boolean(options && options.rebuild)
+      // 需要重建的场景：①同一二级页换参数重进（selectTab 会因 id 未变而空转）②调用方显式要求"重新开始新一轮"（如新建贷款）。
+      // 一律卸载再重挂面板，使其以全新实例按最新参数 onLoad 干净加载，避免复用上一笔的实例数据、加载单飞锁与 saving 状态。
+      if (rebuild || id === this.data.activeTab) {
+        const panel = this.activePanel()
+        if (panel && typeof panel.deactivate === 'function') panel.deactivate()
+        delete this._panels[id]
+        this._rebuildPanel(id, rebuild ? replace : false)
+        return
+      }
       const pages = getCurrentPages()
       const hostRoute = 'shell/index'
       const index = pages.findIndex(p => p.route === hostRoute)
-      if (index >= 0 && index === pages.length - 1) { this.selectTab(id); return }
+      // replace=true：用 id 替换当前二级页（不把当前页压回栈），当前栈顶即新页的返回目标。
+      if (index >= 0 && index === pages.length - 1) { this.selectTab(id, replace ? { fromBack: true } : undefined); return }
       if (index >= 0) { this.pendingTab = id; wx.navigateBack({ delta: pages.length - index - 1 }); return }
       wx.reLaunch({ url: '/' + hostRoute + '?tab=' + id })
+    },
+    // 卸载再重挂某个二级面板，让它以全新实例按当前 _subpageParams 重新加载。
+    _rebuildPanel: function (id, keepStack) {
+      this.setData({ ['mounted.' + id]: false })
+      // keepStack=true 时不把过渡来源压栈（用于同页重进 / replace 语义）。
+      const rerun = () => { this.setData({ ['mounted.' + id]: true }); this.selectTab(id, keepStack ? { fromBack: true } : undefined) }
+      if (typeof wx !== 'undefined' && wx && typeof wx.nextTick === 'function') wx.nextTick(rerun)
+      else if (typeof setTimeout === 'function') setTimeout(rerun, 0)
+      else rerun()
     },
     // 面板取自己的进入参数（onLoad 用）。
     subpageParams: function (id) { return (this._subpageParams && this._subpageParams[id]) || {} },

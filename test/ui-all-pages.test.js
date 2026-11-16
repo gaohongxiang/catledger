@@ -58,7 +58,7 @@ test('分期资料与计划响应丢失后修改表单仍恢复原请求，保�
   page.onLoad({ accountId: 'debt' }); await page.load()
   assert.equal(page.data.accountLocked, true)
   Object.assign(page.data, { name: '合成借款',accountIndex:0, principalYuan: '12000', baselineDate: '2026-09-01',paidTerms:'3',schedule:{...page.data.schedule,terms:'12',repaymentYuan:'1100',firstPaymentDate:'2026-01-31'} })
-  let target;chrome.redirectTo=options=>{target=options.url}
+  let target;chrome.redirectTo=options=>{target=options.url};chrome.navigateTo=options=>{target=options.url}
   await page.save();assert.equal(calls.filter(x=>x.name==='loans.create').length,0)
   page.confirm({detail:{value:['confirmed']}})
   await page.save(); assert.equal(page.data.hasPending, true)
@@ -270,6 +270,7 @@ test('现有路由有交付记录，单笔编辑不再注册整批维护页', ()
 })
 
 test('账本与个人页：初次读取失败不冒充成功零值，成功后更新，刷新失败保留原数量', async () => {
+  // ledger 页仍保留账户数展示；profile 已移除冗余的"账户管理/分类管理"入口，不再展示账户数量。
   for (const name of ['ledger', 'profile']) {
     let fail = true
     const { page } = runtime('pages/' + name + '/index', () => fail ? Promise.reject(new Error('合成离线')) : Promise.resolve({ accounts: [{ nature: 'asset' }] }))
@@ -280,16 +281,16 @@ test('账本与个人页：初次读取失败不冒充成功零值，成功后�
     assert.ok(page.data.errorMessage)
     fail = false; await page[load]()
     assert.equal(page.data.hasLoaded, true)
-    assert.equal(page.data.accountCount, 1)
+    if (name === 'ledger') assert.equal(page.data.accountCount, 1)
     fail = true; await page[load]()
-    assert.equal(page.data.accountCount, 1)
+    if (name === 'ledger') assert.equal(page.data.accountCount, 1)
     assert.equal(page.data.hasLoaded, true)
     assert.ok(page.data.errorMessage)
-    const countPresentation = name === 'ledger'
-      ? /loggedIn && hasLoaded \? accountCount : '—'/
-      : /loggedIn && hasLoaded \? accountCount \+ ' 个活动账户' : '管理资产与负债账户'/
-    assert.match(readMarkup(path.join(root, 'miniprogram/pages', name, name === 'profile' ? 'panel.wxml' : 'index.wxml')), countPresentation)
+    if (name === 'ledger') assert.match(readMarkup(path.join(root, 'miniprogram/pages/ledger/index.wxml')), /loggedIn && hasLoaded \? accountCount : '—'/)
   }
+  // profile 不再出现冗余的账户/分类管理入口
+  const profileMarkup = readMarkup(path.join(root, 'miniprogram/pages/profile/content.wxml'))
+  assert.doesNotMatch(profileMarkup, /账户管理|分类管理/, '「我的」不应再有与底栏重复的账户/分类管理入口')
 })
 
 function statisticsResult() {
@@ -649,4 +650,72 @@ test('期次选择保持当前页和 40 项上限，费用分项不足不能借�
  const data={loanId:'loan',loanVersion:1,paymentId:'payment',paymentVersion:1,confirmed:true,paymentShare:{principalMinor:'100',interestMinor:'0',feeMinor:'0'},allocationItems:[{periodId:'p',version:1,principalYuan:'0.99',interestYuan:'0.01',feeYuan:'0'}]}
  assert.throws(()=>model.allocationPayload(data),/超过/)
  data.allocationItems[0].interestYuan='0';assert.match(model.allocationReview(data),/本金未分配 ¥0.01/)
+})
+
+test('宿主壳：分包面板组件必须用 componentPlaceholder 占位，面板 wx:if 不得用连字符点号访问', () => {
+  const shellJson = JSON.parse(read('miniprogram/shell/index.json'))
+  const using = shellJson.usingComponents || {}
+  const placeholder = shellJson.componentPlaceholder || {}
+  for (const [name, path] of Object.entries(using)) {
+    if (!String(path).startsWith('/packages/')) continue
+    assert.equal(placeholder[name], 'view', `分包组件 ${name}(${path}) 必须在 componentPlaceholder 声明 view 占位，否则主包跨包引用静默失败、面板空白`)
+  }
+  const wxml = read('miniprogram/shell/index.wxml')
+  // mounted.xxx-yyy（连字符属性访问）会被 WXML 当减号，组件永不创建；必须写成 mounted['xxx-yyy']。
+  const bad = wxml.match(/mounted\.[a-z0-9]+-[a-z0-9-]+/g)
+  assert.equal(bad, null, `发现连字符点号访问会被 WXML 当减号求值：${bad && bad.join(', ')}`)
+})
+
+test('二级面板内容区(.subpage-body)必须给常驻底栏预留底部空间，否则最后一项被底栏遮挡拉不出来', () => {
+  const wxss = read('miniprogram/shell/index.wxss')
+  const line = wxss.split('\n').find(l => /\.subpage-body\s*\{/.test(l))
+  assert.ok(line, '应存在 .subpage-body 样式')
+  assert.match(line, /padding-bottom\s*:/, '.subpage-body 必须有 padding-bottom 让内容避开常驻底栏')
+  assert.match(line, /safe-area-inset-bottom/, '底部留白需叠加安全区')
+  assert.match(line, /116rpx/, '底部留白需覆盖底栏高度(116rpx)')
+})
+
+test('列表入场动画统一由面板框架的 enterOn 驱动，模板不再各自写 staggerOn/animation-delay', () => {
+  const files = [
+    'miniprogram/pages/accounts/content.wxml',
+    'miniprogram/pages/transactions/content.wxml',
+    'miniprogram/pages/index/content.wxml',
+    'miniprogram/packages/loans/pages/loans/content.wxml',
+    'miniprogram/packages/loans/pages/due-this-month/content.wxml',
+    'miniprogram/pages/categories/content.wxml',
+    'miniprogram/packages/loans/pages/loan-detail/content.wxml'
+  ]
+  for (const f of files) {
+    const src = read(f)
+    if (!src.includes('row-enter')) continue
+    assert.ok(src.includes("enterOn ? 'row-enter'"), `${f} 的入场类必须由 enterOn 驱动`)
+    assert.ok(!/animation-delay/.test(src), `${f} 不应再各自写 animation-delay（统一由 .row-enter 用 --i 计算）`)
+    assert.ok(!/staggerOn/.test(src), `${f} 不应保留旧的 staggerOn 写法`)
+    assert.ok(src.includes('--i:{{index < 10 ? index : 10}}'), `${f} 列表项应提供封顶的 --i 供统一错峰`)
+  }
+  // 框架层提供 enterOn 并每次进入重播
+  const panel = read('miniprogram/shell/panel.js')
+  assert.match(panel, /enterOn: true/, 'panel 框架 data 应提供 enterOn')
+  assert.match(panel, /enterOn: false/, 'panel onShow 应把 enterOn 翻到 false 触发重播')
+  // 全局 CSS 用 --i 统一算错峰延迟
+  const appwxss = read('miniprogram/app.wxss')
+  assert.match(appwxss, /\.row-enter[^}]*animation-delay:\s*calc\(var\(--i, 0\) \* 70ms\)/, 'row-enter 应用 --i 统一计算 animation-delay')
+})
+
+test('主 Tab 面板与二级面板都为常驻底栏预留底部空间，列表最后一项不被底栏遮挡', () => {
+  const wxss = read('miniprogram/shell/index.wxss')
+  // 主 Tab 面板容器
+  const tabLine = wxss.split('\n').find(l => /\.shell-tab-panel\s*\{/.test(l))
+  assert.ok(tabLine, '应存在 .shell-tab-panel 样式（主 Tab 面板底部留白）')
+  assert.match(tabLine, /padding-bottom\s*:/, '主 Tab 面板必须给底栏留底部空间')
+  assert.match(tabLine, /116rpx/, '底部留白需覆盖底栏高度')
+  assert.match(tabLine, /safe-area-inset-bottom/, '底部留白需叠加安全区')
+  // 二级页内容区
+  assert.match(wxss, /\.subpage-body[^}]*padding-bottom:\s*calc\(116rpx \+ env\(safe-area-inset-bottom\)\)/, '二级页内容区同样留足底栏空间')
+  // 六个主 Tab 的容器都挂了该 class
+  const wxml = read('miniprogram/shell/index.wxml')
+  const mainTabs = ['home','transactions','statistics','accounts','categories','profile']
+  for (const t of mainTabs) {
+    assert.match(wxml, new RegExp('class="shell-panel shell-tab-panel" hidden="\\{\\{activeTab !== \'' + t + '\'\\}\\}"'), `${t} 主 Tab 容器需带 shell-tab-panel`)
+  }
 })

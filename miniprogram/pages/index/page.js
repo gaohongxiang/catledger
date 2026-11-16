@@ -383,7 +383,7 @@ function createHomePage(dependencies) {
         this.promptWechatLogin(this.openAccounts.bind(this))
         return
       }
-      wx.navigateTo({ url: '/pages/accounts/index' })
+      require('../../shell/router').openTab('accounts')
     },
 
     openTransactions: function () {
