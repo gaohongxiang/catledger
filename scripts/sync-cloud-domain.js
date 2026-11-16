@@ -16,6 +16,8 @@ const root = path.resolve(__dirname, '..')
 const SOURCE_DIR = 'cloudfunctions/catledger-import/src'
 // api ↔ import 必须逐字节一致的领域文件（来源 import/src）。
 const SHARED = [
+  'account-capabilities',
+  'account-type-registry',
   'category-likeness',
   'category-memory',
   'installment-items',
