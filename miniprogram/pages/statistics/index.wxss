@@ -1,4 +1,4 @@
-.statistics-page { padding-top: 8rpx; }
+.statistics-page { padding-top: var(--layout-space-5); }
 .ranking-line, .category-quality { display: flex; }
 
 /* ---------- 页头：标题+年份（年份并入标题，不分两行） ---------- */
