@@ -2,6 +2,7 @@ const api = require('../../../../services/catledger-api')
 const pending = require('../../../../services/pending-ledger-write')
 const session = require('../../../../services/page-read-session')
 const money = require('../../../../utils/money')
+const { isCreditCard } = require('../../../../utils/account-capabilities')
 const model = require('./detail-model')
 const LABELS = { principal: '本金', interest: '利息', fee: '手续费' }
 const confirm = options => new Promise(resolve => wx.showModal({ ...options, success: r => resolve(r.confirm), fail: () => resolve(false) }))
@@ -20,7 +21,7 @@ module.exports = {
       const draft0 = { dueDate: p0.dueDate, principal: money.minorToYuan(p0.principalMinor), interest: money.minorToYuan(p0.interestMinor), fee: money.minorToYuan(p0.feeMinor), cancelled: !!p0.cancelled }
       this.setData({ selectedPeriod: Object.assign({}, p0, model.rowView(p0, model.today())),
         periodDraft: draft0, periodDraftTotal: this._draftTotal(draft0),
-        periodCanBook: !!(account && account.type === 'credit' && ['interest','fee'].some(key=>p0[key+'Minor']!=='0' && !(p0.recordedComponents||[]).includes(key))),
+        periodCanBook: !!(account && isCreditCard(account) && ['interest','fee'].some(key=>p0[key+'Minor']!=='0' && !(p0.recordedComponents||[]).includes(key))),
         periodSources: result.sources.map(item => Object.assign({}, item, { label: LABELS[item.component], amount: money.formatMinor(item.amountMinor) })),
         periodLegacy: result.legacyPayments.map(payment => ({ ...payment, totalText: money.formatMinor(payment.totalMinor), occurredText: String(payment.occurredLocalAt || '').slice(0, 10) })), periodMoreSources: result.moreSources })
       await this.loadPeriodCharges(term,token)

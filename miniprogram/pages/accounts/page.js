@@ -6,6 +6,7 @@ const time = require('../../utils/time')
 const themeService = require('../../theme/service')
 const { buildAccountsView } = require('./model')
 const billing = require('../../utils/account-billing')
+const { natureOf } = require('../../utils/account-type-registry')
 
 const TYPE_OPTIONS = [
   { value: 'cash', label: '现金' },
@@ -114,7 +115,7 @@ function createAccountsPage(dependencies) {
     if (this.data.saving) return
     const typeIndex = Number(event.detail.value)
     if (!TYPE_OPTIONS[typeIndex]) return
-    this.setData({ typeIndex: typeIndex, isLiability: ['credit', 'other_liability'].includes(TYPE_OPTIONS[typeIndex].value), errorMessage: '' })
+    this.setData({ typeIndex: typeIndex, isLiability: natureOf(TYPE_OPTIONS[typeIndex].value) === 'liability', errorMessage: '' })
   },
   changeBillingDay: function (event) {
     if (this.data.saving || !['statementDay', 'repaymentDay'].includes(event.currentTarget.dataset.field)) return

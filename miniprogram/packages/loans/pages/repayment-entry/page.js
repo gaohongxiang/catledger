@@ -5,6 +5,7 @@ const session = require('../../../../services/page-read-session')
 const login = require('../../../../services/login-guard')
 const theme = require('../../../../theme/service')
 const money = require('../../../../utils/money')
+const { isAsset, isLoan } = require('../../../../utils/account-capabilities')
 const { splitDateTime } = require('../../utils/date-time-field')
 const model = require('./model')
 const tabRouter = require('../../../../shell/router')
@@ -58,7 +59,7 @@ function createRepaymentEntryPage(dependencies) {
         patch = { payment,totalYuan:money.minorToYuan(payment.totalMinor),linkIndex:1 }
       }
       const categories = catalog.categories.filter(c=>!c.archived && c.kind === 'expense')
-      const assets = accounts.filter(a=>['cash','bank','wallet','other_asset'].includes(a.type)), debts = accounts.filter(a=>a.type === 'other_liability')
+      const assets = accounts.filter(a=>isAsset(a)), debts = accounts.filter(a=>isLoan(a))
       const draft = this._draft || {}, prior = source && source.loanRepayment
       const assetId = prior && prior.assetAccountId || payment && payment.assetAccountId || (source ? source.sourceDirection === 'income' ? source.counterpartyLedgerAccountId : source.ledgerAccountId : draft.sourceAccountId)
       const debtId = prior && prior.liabilityAccountId || (source ? source.sourceDirection === 'income' ? source.ledgerAccountId : source.counterpartyLedgerAccountId : draft.destinationAccountId)

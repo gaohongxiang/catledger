@@ -9,6 +9,7 @@ const draftPolicy = require('../../domain/import-review/account-draft-policy')
 const displayGroups = require('./account-display-groups')
 const accountPending = require('./account-pending')
 const categoryTree = require('../../../../utils/category-tree')
+const { isLiability } = require('../../../../utils/account-capabilities')
 const pending = require('../../../../services/pending-ledger-write')
 
 function currentAccountRecords(page, token) {
@@ -84,7 +85,7 @@ function directorySelection(data, target) {
 function directoryRows(sheet, items) {
   return items.map(item => {
     const wrongType = sheet.allowedTypes ? !sheet.allowedTypes.includes(item.type)
-      : sheet.liabilityOnly && !['credit', 'other_liability'].includes(item.type)
+      : sheet.liabilityOnly && !isLiability(item)
     const wrongCurrency = sheet.currency && item.currency && sheet.currency !== item.currency
     const unavailable = Boolean(item.archived || item.archivedAt || item.disabledAt || item.unavailable)
     const type = ACCOUNT_TYPE_OPTIONS.find(option => option.value === item.type)

@@ -7,7 +7,9 @@ const TYPE_LABELS = Object.freeze({
   wallet: '平台钱包',
   credit: '信用卡/消费信贷',
   other_asset: '其他资产',
-  other_liability: '其他负债'
+  other_liability: '其他负债',
+  loan: '贷款',
+  borrow: '其他借款'
 })
 
 const TYPE_ICONS = Object.freeze({
@@ -16,7 +18,9 @@ const TYPE_ICONS = Object.freeze({
   wallet: 'account-wallet.svg',
   credit: 'account-credit.svg',
   other_asset: 'account-other.svg',
-  other_liability: 'account-other.svg'
+  other_liability: 'account-other.svg',
+  loan: 'account-credit.svg',
+  borrow: 'account-other.svg'
 })
 
 function isNegative(value) {

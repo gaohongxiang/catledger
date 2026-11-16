@@ -9,7 +9,7 @@ const TITLES = {
   categorized: '已分类', uncategorized: '未分类', no_category: '无需分类', account: '账户关联交易'
 }
 const ACCOUNT_TYPES = { cash: '现金', bank: '银行卡', wallet: '平台钱包', credit: '信用卡 / 消费信贷',
-  other_asset: '其他资产', other_liability: '其他负债' }
+  other_asset: '其他资产', other_liability: '其他负债', loan: '贷款', borrow: '其他借款' }
 
 function buildFinalDetail(kind, data, accountId) {
   if (!TITLES[kind]) return null

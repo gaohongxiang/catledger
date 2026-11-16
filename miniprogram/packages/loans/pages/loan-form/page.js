@@ -4,6 +4,7 @@ const session=require('../../../../services/page-read-session')
 const login=require('../../../../services/login-guard')
 const theme=require('../../../../theme/service')
 const money=require('../../../../utils/money')
+const { canHoldInstallmentPlan }=require('../../../../utils/account-capabilities')
 const scheduleForm=require('../../../../services/loan-schedule-form')
 const planModel=require('../loan-plan/model')
 // 后端结构化报错里带的字段名 → 本页高亮键。用于把「请检查填写内容」变成点名的红框。
@@ -48,7 +49,7 @@ function createLoanFormPage(dependencies) {
       if(pending.pending()) {try{const recovered=await pending.verify();if(current()&&recovered){this.accept(recovered);return}}catch(error){if(current())this.setData({errorMessage:error.message,hasPending:!!pending.pending()})}}
       const catalog=await api.callApi('catalog.get');if(!current())return
       getApp().globalData.uid=catalog.uid
-      const accounts=catalog.accounts.filter(a=>!a.archived&&['credit','other_liability'].includes(a.type))
+      const accounts=catalog.accounts.filter(a=>!a.archived&&canHoldInstallmentPlan(a))
       const selected=this.data.accounts[this.data.accountIndex];let accountId=this.data.accountLocked ? this._query.accountId : selected && selected.accountId || this._query.accountId
       if(this._query.sourceTransactionId && !this._query.loanId){
         this.setData({sourceReady:false})

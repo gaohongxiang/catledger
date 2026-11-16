@@ -4,9 +4,10 @@ const bankAccounts = require('./bank-suggestion')
 const refundView = require('./refund-state')
 const scheduleForm = require('../../../../services/loan-schedule-form')
 const accountOwnership = require('../../domain/import-review/account-ownership')
+const { ASSET_TYPES, LEGACY_LIABILITY_TYPES } = require('../../../../utils/account-type-registry')
 const has = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key)
 const MOVEMENTS = ['internal_transfer', 'borrow', 'repayment']
-const ASSETS = ['cash', 'bank', 'wallet', 'other_asset'], DEBTS = ['credit', 'other_liability']
+const ASSETS = ASSET_TYPES, DEBTS = LEGACY_LIABILITY_TYPES
 const NATURES = ['expense', 'income', 'refund', 'internal_transfer', 'repayment', 'borrow', 'fee', 'unknown']
   .map(value => ({ value, label: detail.natureLabel({ economicNature: value }) }))
 const PLAN_FIELDS = ['planAction', 'planLoanId', 'planName', 'planTerms', 'planPrincipalInput', 'planStartMonth',

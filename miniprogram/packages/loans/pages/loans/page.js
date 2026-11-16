@@ -4,6 +4,7 @@ const loginGuard = require('../../../../services/login-guard')
 const theme = require('../../../../theme/service')
 const { present } = require('./model')
 const money=require('../../../../utils/money')
+const { isLiability }=require('../../../../utils/account-capabilities')
 const retainedView=items=>items.map(f=>({...f,componentText:f.component==='interest'?'利息':'手续费',amountText:money.formatMinor(f.amountMinor)}))
 const businessInitialData = { retainedCharges:[],retainedTotal:0,retainedOpen:false,retainedNextCursor:null,retainedCanPrevious:false,retainedLoading:false,retainedError:'',scoped: false, scopeAccount: null, pendingInstallmentCount: 0, pendingRepaymentCount: 0, items: [], loading: false, hasLoaded: false, errorMessage: '', nextCursor: null, canPrevious: false }
 
@@ -30,7 +31,7 @@ function createLoansPage(dependencies) {
       if (this._accountId) {
         const catalog = await api.callApi('catalog.get', {}, { force: Boolean(force) })
         if (!current()) return
-        const account = catalog.accounts.find(item => item.accountId === this._accountId && ['credit', 'other_liability'].includes(item.type))
+        const account = catalog.accounts.find(item => item.accountId === this._accountId && isLiability(item))
         if (!account) { this.setData({ scopeAccount: null, items: [], hasLoaded: false, pendingRepaymentCount: 0, nextCursor: null }); throw new Error('此负债账户不可用，请返回账户管理') }
         this.setData({ scopeAccount: account })
       }

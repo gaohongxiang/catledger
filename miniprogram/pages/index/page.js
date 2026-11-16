@@ -62,7 +62,9 @@ const ACCOUNT_ICONS = {
   wallet: 'account-wallet.svg',
   credit: 'account-credit.svg',
   other_asset: 'account-other.svg',
-  other_liability: 'account-other.svg'
+  other_liability: 'account-other.svg',
+  loan: 'account-credit.svg',
+  borrow: 'account-other.svg'
 }
 
 function createHomePage(dependencies) {

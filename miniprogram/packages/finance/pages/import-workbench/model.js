@@ -1,4 +1,5 @@
 const bankSuggestion = require('./bank-suggestion')
+const { isLiability } = require('../../../../utils/account-capabilities')
 const { flowNote } = require('../../domain/import-review/workbench-summary')
 const { fundsAccountLabels, natureLabel } = require('./detail-fields')
 const { normalizePaymentAccountName, suggestExistingAccount } = require('../../services/import-account-suggestions')
@@ -49,7 +50,9 @@ const ACCOUNT_TYPE_LABELS = Object.freeze({
   wallet: '平台钱包',
   credit: '信用卡 / 消费信贷',
   other_asset: '其他资产',
-  other_liability: '其他负债'
+  other_liability: '其他负债',
+  loan: '贷款',
+  borrow: '其他借款'
 })
 
 // 外部是账户引用的归属；排除是本批记录的处理。两者始终是独立选择。
@@ -413,7 +416,7 @@ function issueView(issue) {
 
 function repaymentAllocationOptions(accounts, accountDrafts, projection, context) {
   const eligible = (accounts || []).concat(accountDrafts || []).filter(function (account) {
-    return account && account.accountId && ['credit', 'other_liability'].includes(account.type) && account.archivedAt == null &&
+    return account && account.accountId && isLiability(account) && account.archivedAt == null &&
       (!context || ((!context.currency || account.currency === context.currency) && account.accountId !== context.ledgerAccountId))
   })
   const recommended = new Set((projection && projection.to && projection.to.candidates || []).map(function (item) { return item.accountId }))

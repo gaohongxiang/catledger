@@ -4,6 +4,7 @@ const pageReadSession = require('../../../../services/page-read-session')
 const loginGuard = require('../../../../services/login-guard')
 const theme = require('../../../../theme/service')
 const money = require('../../../../utils/money')
+const { canHoldInstallmentPlan, isAsset } = require('../../../../utils/account-capabilities')
 const { present, form } = require('../loans/model')
 const scheduleForm = require('../../../../services/loan-schedule-form')
 const detailReader = require('./detail-reader').create(api)
@@ -51,9 +52,9 @@ function createLoanDetailPage(dependencies) {
         if (!current()) return
         if (sourceContext && sourceContext.transaction) sourceContext = Object.assign({}, sourceContext, { occurredText: String(sourceContext.transaction.occurredLocalAt || '').slice(5, 16).replace('T', ' ') })
         getApp().globalData.uid = catalog.uid
-        const accounts = catalog.accounts.filter(a => ['credit','other_liability'].includes(a.type) && !a.archived)
+        const accounts = catalog.accounts.filter(a => canHoldInstallmentPlan(a) && !a.archived)
         const selected = this.data.accounts[this.data.accountIndex]
-        this.setData({ accounts,chargeCategories:catalog.categories.filter(c=>c.kind==='expense'&&!c.archived),chargeRefundAccounts:catalog.accounts.filter(a=>!a.archived&&(['cash','bank','wallet','other_asset'].includes(a.type)||result&&a.accountId===result.loan.accountId)), sourceContext, accountIndex: selected ? accounts.findIndex(a => a.accountId === selected.accountId) : -1 })
+        this.setData({ accounts,chargeCategories:catalog.categories.filter(c=>c.kind==='expense'&&!c.archived),chargeRefundAccounts:catalog.accounts.filter(a=>!a.archived&&(isAsset(a)||result&&a.accountId===result.loan.accountId)), sourceContext, accountIndex: selected ? accounts.findIndex(a => a.accountId === selected.accountId) : -1 })
         if (result && result.loan.deleted && !pending.pending()) {
           await this.acceptDeletedPlan({action:'loans.delete',result:{loanId:this._loanId,deleted:true}})
           return
