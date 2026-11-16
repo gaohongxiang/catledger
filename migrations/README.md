@@ -50,6 +50,10 @@ DDL 隐式提交，中断后核对已完成结构并按原守卫重跑，不假�
 
 [0044_account_open_date_granularity.sql](0044_account_open_date_granularity.sql) 把 `catledger_accounts.open_date` 由 0043 的 `DATE` 改为 `VARCHAR(10)`，以支持开户日期只填到年（`2023`）、到月（`2023-03`）或到日（`2023-03-03`）并保留用户原文粒度；既有 DATE 值转字符串原样保留。可重入（仅在列非 varchar 时 MODIFY）。粒度与真实性由应用层校验，列只作账户资料、不参与任何计算，仍仅负债账户可填（`chk_catledger_account_billing` 不变）。反例见[账单设置DB测试](../test/account-billing-db.test.js)。本轮未执行线上迁移或部署，授权与验收状态只在[实施规划](../docs/招财猫记账本实施规划.md)维护。
 
+## 0045 资产负债快照字段
+
+[0045_account_snapshot_fields.sql](0045_account_snapshot_fields.sql) 为 `catledger_accounts` 增加可空字段：`available_limit_minor`（信用卡可用额度）、`manual_debt_minor`（其他借款直接声明欠款）、`snapshot_balance_minor`（资产快照，允许迁移回填负值以保留历史透支）、`snapshot_asof_at`、`snapshot_source`（user/migration）和 `statement_asof_at`（账单数据截止时间）。新增 `chk_catledger_account_snapshot`：额度/欠款只允许对应 `type` + `nature`，资产快照只允许 `nature='asset'`，负资产只允许 `snapshot_source='migration'`。迁移只加可空列与约束，不回填业务数据、不生成交易；所有列和约束均使用 information_schema 守卫支持重跑。资产回填和旧负债类型拆分分别在 0046/0047 处理。本轮未执行线上迁移或部署。
+
 ## 运行账号最小权限
 迁移账号与云函数运行账号必须分离。`catledger_app` 仍按实际 SQL 授予最小权限，不授予库级管理员权限。除直接写入的表外，下列能力也必须显式纳入运行权限契约：
 
