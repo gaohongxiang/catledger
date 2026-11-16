@@ -21,16 +21,24 @@ function liabilitySummary(accounts, paidInterestByAccount) {
   const rows = []
   let debtTotal = 0n
   let interestTotal = 0n
+  let pendingCount = 0
   for (const account of Array.isArray(accounts) ? accounts : []) {
     if (!account || account.archived || account.nature !== 'liability') continue
-    const debt = account.debtMinor == null ? 0n : BigInt(account.debtMinor)
+    const debt = account.debtMinor == null ? null : BigInt(account.debtMinor)
     const interest = account.installmentTotalInterestMinor == null ? 0n : BigInt(account.installmentTotalInterestMinor)
     const paidInterest = paid.has(account.accountId) ? BigInt(paid.get(account.accountId)) : 0n
-    debtTotal += debt
+    if (debt == null) pendingCount += 1
+    else debtTotal += debt
     interestTotal += interest
     rows.push({ accountId: account.accountId, name: account.name, type: account.type, debtMinor: debt, interestMinor: interest, paidInterestMinor: paidInterest })
   }
-  rows.sort((a, b) => a.debtMinor === b.debtMinor ? String(a.accountId).localeCompare(String(b.accountId)) : a.debtMinor > b.debtMinor ? -1 : 1)
+  rows.sort((a, b) => {
+    if (a.debtMinor == null || b.debtMinor == null) {
+      if (a.debtMinor == null && b.debtMinor == null) return String(a.accountId).localeCompare(String(b.accountId))
+      return a.debtMinor == null ? 1 : -1
+    }
+    return a.debtMinor === b.debtMinor ? String(a.accountId).localeCompare(String(b.accountId)) : a.debtMinor > b.debtMinor ? -1 : 1
+  })
   let paidTotal = 0n
   for (const row of rows) paidTotal += row.paidInterestMinor
   return {
@@ -38,12 +46,13 @@ function liabilitySummary(accounts, paidInterestByAccount) {
       debtTotalMinor: debtTotal.toString(),
       interestTotalMinor: interestTotal.toString(),
       paidInterestTotalMinor: paidTotal.toString(),
+      pendingCount,
       accounts: rows.map((row) => ({
         accountId: row.accountId,
         name: row.name,
         type: row.type,
-        debtMinor: row.debtMinor.toString(),
-        debtShareBasisPoints: bp(row.debtMinor, debtTotal),
+        debtMinor: row.debtMinor == null ? null : row.debtMinor.toString(),
+        debtShareBasisPoints: row.debtMinor == null ? null : bp(row.debtMinor, debtTotal),
         interestMinor: row.interestMinor.toString(),
         interestShareBasisPoints: bp(row.interestMinor, interestTotal),
         paidInterestMinor: row.paidInterestMinor.toString(),

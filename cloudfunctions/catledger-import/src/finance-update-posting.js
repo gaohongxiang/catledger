@@ -368,6 +368,15 @@ async function applyStatementSnapshot(connection, uid, updateId) {
       columns.push('statement_cycle = ?'); values.push(String(row.statementCycle).slice(0, 40))
     }
     if (!columns.length) continue
+    const cycle = String(row.statementCycle || '')
+    const matched = /^(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})$/.exec(cycle)
+    if (matched) {
+      columns.push('statement_asof_at = ?')
+      values.push(`${matched[4]}-${matched[5]}-${matched[6]} 23:59:59`)
+    } else {
+      columns.push('statement_asof_at = CURRENT_TIMESTAMP(3)')
+    }
+    columns.push('version = version + 1')
     await connection.execute(
       `UPDATE catledger_accounts SET ${columns.join(', ')} WHERE uid = ? AND account_id = ?`,
       [...values, uid, row.accountId]

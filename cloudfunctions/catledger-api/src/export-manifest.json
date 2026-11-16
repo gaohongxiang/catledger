@@ -21,7 +21,15 @@
       "statement_due_minor",
       "statement_minimum_minor",
       "statement_due_date",
-      "statement_cycle"
+      "statement_cycle",
+      "statement_asof_at",
+      "available_limit_minor",
+      "manual_debt_minor",
+      "snapshot_balance_minor",
+      "snapshot_asof_at",
+      "snapshot_source",
+      "open_date",
+      "sort_order"
     ],
     "json": []
   },

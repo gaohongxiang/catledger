@@ -36,7 +36,7 @@ async function populateTracking(c,uid,loans) {
 // 不使用独立的 SQL 边界判断，避免账户页与详情页两套算法打架（见定稿第七节）。
 // 拉取用户所有「生效分期计划」并逐笔算出 buildView 的 summary；返回 (loanId -> {accountId, summary})。
 // 账户欠款合计与账户总利息合计复用这一份口径，避免两处各写一套 SQL 边界得出不同数字。
-async function loadLivePlanSummaries(c,uid) {
+async function loadLivePlanViews(c,uid) {
   const [rows]=await c.execute(`SELECT l.loan_id AS loanId,l.account_id AS accountId,l.name,l.institution,l.kind,
       l.baseline_principal_minor AS baselinePrincipalMinor,l.baseline_date AS baselineDate,l.start_date AS startDate,l.end_date AS endDate,
       l.repayment_method AS repaymentMethod,l.schedule_method AS scheduleMethod,l.schedule_terms AS scheduleTerms,
@@ -59,8 +59,41 @@ async function loadLivePlanSummaries(c,uid) {
   for(const row of prepaid)grouped.get(row.loanId).prepaid.push(row)
   return rows.map(loan=>{
     const value=grouped.get(loan.loanId)
-    return {accountId:loan.accountId, summary:buildView(loan,value.periods,value.items,undefined,value.prepaid).summary}
+    return {accountId:loan.accountId, view:buildView(loan,value.periods,value.items,undefined,value.prepaid)}
   })
+}
+async function loadLivePlanSummaries(c,uid) {
+  return (await loadLivePlanViews(c,uid)).map(({accountId,view})=>({accountId,summary:view.summary}))
+}
+async function borrowingRemainingByAccount(c,uid) {
+  const [rows]=await c.execute(`SELECT l.loan_id AS loanId,l.account_id AS accountId,
+      l.baseline_principal_minor AS baselinePrincipalMinor
+    FROM catledger_loans l JOIN catledger_accounts a ON a.uid=l.uid AND a.account_id=l.account_id
+    WHERE l.uid=? AND l.kind='borrowing' AND l.archived_at IS NULL AND l.deleted_at IS NULL
+      AND a.nature='liability' AND a.archived_at IS NULL`,[uid])
+  if(!rows.length)return new Map()
+  const populated=await require('./loan-payment-repository').populatePrincipal(c,uid,rows)
+  const totals=new Map()
+  for(const loan of populated){
+    const value=loan.remainingPrincipalMinor
+    if(value!=null&&BigInt(value)>0n)totals.set(loan.accountId,(totals.get(loan.accountId)||0n)+BigInt(value))
+  }
+  return new Map([...totals].map(([accountId,minor])=>[accountId,minor.toString()]))
+}
+async function unbilledInterestFeeByAccount(c,uid,statementDueDateByAccount=new Map()) {
+  const plans=await loadLivePlanViews(c,uid)
+  const totals=new Map()
+  for(const {accountId,view} of plans){
+    const cutoff=statementDueDateByAccount.get(accountId)
+    let amount=0n
+    for(const row of view.rows){
+      if(row.cancelled||row.complete)continue
+      if(cutoff&&String(row.dueDate)<=String(cutoff))continue
+      amount+=BigInt(row.unpaidInterestMinor||'0')+BigInt(row.unpaidFeeMinor||'0')
+    }
+    if(amount>0n)totals.set(accountId,(totals.get(accountId)||0n)+amount)
+  }
+  return new Map([...totals].map(([accountId,minor])=>[accountId,minor.toString()]))
 }
 async function unpaidDebtByAccount(c,uid) {
   const plans=await loadLivePlanSummaries(c,uid)
@@ -331,4 +364,4 @@ function createInstallmentService({getPool,selectLoan}) {
   }
   return {installments,installment,planCandidates,setInstallmentProgress,confirmInstallments,installmentSources,linkInstallmentSource,reconcileInstallmentSources,archiveInstallment,removeInstallmentItem}
 }
-module.exports={createInstallmentService,loadView,populateTracking,unpaidDebtByAccount,totalInterestByAccount,paidInterestByAccount,planIrrRanking}
+module.exports={createInstallmentService,loadView,populateTracking,unpaidDebtByAccount,borrowingRemainingByAccount,unbilledInterestFeeByAccount,totalInterestByAccount,paidInterestByAccount,planIrrRanking}

@@ -390,6 +390,9 @@ function createReportingService({ getPool }) {
           debtTotalMinor: totals.liabilitiesMinor,
           interestTotalMinor: totals.liabilitiesInterestMinor,
           liabilitiesRatioBasisPoints: totals.liabilitiesRatioBasisPoints,
+          pendingDebtCount: totals.pendingDebtCount,
+          pendingAssetCount: totals.pendingAssetCount,
+          netWorthComplete: totals.netWorthComplete,
           repaymentPressure
         })
         return {

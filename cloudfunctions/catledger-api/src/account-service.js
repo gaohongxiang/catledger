@@ -119,6 +119,51 @@ async function futureInstallmentDebtByAccount(connection, uid) {
   return require('./installment-service').unpaidDebtByAccount(connection, uid)
 }
 
+function timestampMs(value) {
+  if (value == null) return null
+  const text = String(value).replace(' ', 'T')
+  const parsed = Date.parse(text)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function amountBig(value) {
+  return value == null ? null : BigInt(minorUnitsToString(value))
+}
+
+// 负债唯一算法出口。extras:
+//   futureDebt / borrowingDebt / unbilledInterest 为按账户汇总后的字符串；
+//   hasInstallmentPlan / hasBorrowingPlan 表示是否存在对应计划。
+function resolveDebtMinor(row, extras = {}) {
+  if (row.nature !== 'liability') return null
+  const statementDue = amountBig(row.statementDueMinor) || 0n
+  const future = BigInt(extras.futureDebt || '0')
+  const borrowing = BigInt(extras.borrowingDebt || '0')
+  if (row.type === 'borrow') {
+    return row.manualDebtMinor == null ? null : minorUnitsToString(row.manualDebtMinor)
+  }
+  if (row.type === 'loan') {
+    if (!extras.hasInstallmentPlan && !extras.hasBorrowingPlan) return null
+    return (future + borrowing).toString()
+  }
+  if (row.type === 'other_liability') {
+    // 旧数据只读兼容：维持旧口径，待用户确认后由 0046/人工流程改类型。
+    return (statementDue + future).toString()
+  }
+  if (row.type === 'credit') {
+    const available = amountBig(row.availableLimitMinor)
+    const limit = amountBig(row.creditLimitMinor)
+    const snapshotAt = timestampMs(row.snapshotAsofAt)
+    const statementAt = timestampMs(row.statementAsofAt)
+    if (available != null && limit != null && (statementAt == null || (snapshotAt != null && snapshotAt >= statementAt))) {
+      const used = limit - available
+      return ((used > 0n ? used : 0n) + BigInt(extras.unbilledInterest || '0')).toString()
+    }
+    if (row.statementDueMinor != null || extras.hasInstallmentPlan) return (statementDue + future).toString()
+    return null
+  }
+  return null
+}
+
 // 每个负债账户的「分期来源最晚发生日」（accountId -> 'YYYY-MM-DD'）。
 // 仅在账户没有到期还款日/账单周期时，用于兜底推算「本期账单」的归属月。
 async function latestSourceDateByAccount(connection, uid) {
@@ -166,16 +211,25 @@ async function accountsWithInstallmentPlan(connection, uid) {
 }
 async function accountToPublicWithDebt(connection, uid, row) {
   if (row.nature !== 'liability') return accountToPublic(row)
-  const [futureDebt, missingPlan, hasPlan, latestSource] = await Promise.all([
+  const installment = require('./installment-service')
+  const statementDueDateByAccount = new Map([[row.accountId, row.statementDueDate]])
+  const [futureDebt, borrowingDebt, unbilledInterest, missingPlan, hasPlan, latestSource] = await Promise.all([
     futureInstallmentDebtByAccount(connection, uid),
+    installment.borrowingRemainingByAccount(connection, uid),
+    installment.unbilledInterestFeeByAccount(connection, uid, statementDueDateByAccount),
     accountsMissingInstallmentPlan(connection, uid),
     accountsWithInstallmentPlan(connection, uid),
     latestSourceDateByAccount(connection, uid)
   ])
-  const statementDue = row.statementDueMinor == null ? 0n : BigInt(minorUnitsToString(row.statementDueMinor))
-  const future = BigInt(futureDebt.get(row.accountId) || '0')
+  const debtMinor = resolveDebtMinor(row, {
+    futureDebt: futureDebt.get(row.accountId) || '0',
+    borrowingDebt: borrowingDebt.get(row.accountId) || '0',
+    unbilledInterest: unbilledInterest.get(row.accountId) || '0',
+    hasInstallmentPlan: hasPlan.has(row.accountId),
+    hasBorrowingPlan: borrowingDebt.has(row.accountId)
+  })
   return accountToPublic(row, {
-    debtMinor: (statementDue + future).toString(),
+    debtMinor,
     hasStatementData: row.statementDueMinor != null,
     hasInstallmentPlan: hasPlan.has(row.accountId),
     needsInstallmentPlan: missingPlan.has(row.accountId),
@@ -239,17 +293,28 @@ async function listAccountsForUser(connection, uid) {
   const rows = await listAccountRows(connection, uid)
   const liabilities = rows.filter((row) => row.nature === 'liability')
   if (!liabilities.length) return rows.map((row) => accountToPublic(row))
-  const futureDebt = await futureInstallmentDebtByAccount(connection, uid)
-  const missingPlan = await accountsMissingInstallmentPlan(connection, uid)
-  const hasPlan = await accountsWithInstallmentPlan(connection, uid)
-  const latestSource = await latestSourceDateByAccount(connection, uid)
-  const totalInterest = await require('./installment-service').totalInterestByAccount(connection, uid)
+  const installment = require('./installment-service')
+  const statementDueDateByAccount = new Map(liabilities.map((row) => [row.accountId, row.statementDueDate]))
+  const [futureDebt, borrowingDebt, unbilledInterest, missingPlan, hasPlan, latestSource, totalInterest] = await Promise.all([
+    futureInstallmentDebtByAccount(connection, uid),
+    installment.borrowingRemainingByAccount(connection, uid),
+    installment.unbilledInterestFeeByAccount(connection, uid, statementDueDateByAccount),
+    accountsMissingInstallmentPlan(connection, uid),
+    accountsWithInstallmentPlan(connection, uid),
+    latestSourceDateByAccount(connection, uid),
+    installment.totalInterestByAccount(connection, uid)
+  ])
   return rows.map((row) => {
     if (row.nature !== 'liability') return accountToPublic(row)
-    const statementDue = row.statementDueMinor == null ? 0n : BigInt(minorUnitsToString(row.statementDueMinor))
-    const future = BigInt(futureDebt.get(row.accountId) || '0')
+    const debtMinor = resolveDebtMinor(row, {
+      futureDebt: futureDebt.get(row.accountId) || '0',
+      borrowingDebt: borrowingDebt.get(row.accountId) || '0',
+      unbilledInterest: unbilledInterest.get(row.accountId) || '0',
+      hasInstallmentPlan: hasPlan.has(row.accountId),
+      hasBorrowingPlan: borrowingDebt.has(row.accountId)
+    })
     return accountToPublic(row, {
-      debtMinor: (statementDue + future).toString(),
+      debtMinor,
       totalInterestMinor: totalInterest.get(row.accountId) || '0',
       hasStatementData: row.statementDueMinor != null,
       hasInstallmentPlan: hasPlan.has(row.accountId),
