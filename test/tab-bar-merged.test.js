@@ -4,17 +4,18 @@ const { runtime } = require('./helpers/read-runtime')
 
 function allTabs(bar) { return bar.data.tabsLeft.concat(bar.data.tabsRight) }
 
-test('底栏 4 个可视位：首页/明细·统计/账户·分类/我的，合并位带 caret(kind)', () => {
+test('底栏 4 个可视位：看板/明细/资产/我的', () => {
   const bar = runtime().component()
   const tabs = allTabs(bar)
-  assert.deepEqual(tabs.map(t => t.text), ['首页', '明细·统计', '账户·分类', '我的'])
-  assert.deepEqual(tabs.map(t => t.kind), ['single', 'records', 'accounts', 'single'])
-  assert.deepEqual(tabs.map(t => t.key), ['home', 'records', 'accounts', 'profile'])
+  assert.deepEqual(tabs.map(t => t.text), ['看板', '明细', '资产', '我的'])
+  assert.deepEqual(tabs.map(t => t.kind), ['single', 'single', 'single', 'single'])
+  assert.deepEqual(tabs.map(t => t.key), ['dashboard', 'records', 'assets', 'profile'])
+  assert.deepEqual(tabs.map(t => t.tabId), ['home', 'transactions', 'accounts', 'profile'])
 })
 
-test('高亮唯一由 activeKey 决定（item.key===activeKey），默认首页', () => {
+test('高亮唯一由 activeKey 决定（item.key===activeKey），默认看板', () => {
   const bar = runtime().component()
-  assert.equal(bar.data.activeKey, 'home')
+  assert.equal(bar.data.activeKey, 'dashboard')
   // 每个 tab 不再自带 active 派生字段，避免第二套状态
   for (const t of allTabs(bar)) assert.equal(t.active, undefined)
 })
@@ -23,53 +24,26 @@ test('setActiveKey 接受 key 或旧式下标（兼容），落到同一 activeK
   const bar = runtime().component()
   bar.setActiveKey('records'); assert.equal(bar.data.activeKey, 'records')
   bar.setActiveKey('profile'); assert.equal(bar.data.activeKey, 'profile')
-  bar.setActiveKey(0); assert.equal(bar.data.activeKey, 'home', '下标 0 -> home')
-  bar.setActiveKey(2); assert.equal(bar.data.activeKey, 'accounts', '下标 2 -> accounts')
+  bar.setActiveKey(0); assert.equal(bar.data.activeKey, 'dashboard', '下标 0 -> dashboard')
+  bar.setActiveKey(2); assert.equal(bar.data.activeKey, 'assets', '下标 2 -> assets')
 })
 
-test('账户/分类已并入 shell tab，高亮 key 与明细·统计同一机制', () => {
+test('看板/明细/资产/我的均为单一切换，不再有二选一弹层', () => {
   const bar = runtime().component()
-  for (const k of ['home', 'records', 'accounts', 'profile']) { bar.setActiveKey(k); assert.equal(bar.data.activeKey, k) }
-  // accounts/categories 都是宿主面板 tab，合并位 key=accounts
-  assert.equal(require('../miniprogram/shell/tabs').visualKey('accounts'), 'accounts')
-  assert.equal(require('../miniprogram/shell/tabs').visualKey('categories'), 'accounts')
+  for (const k of ['dashboard', 'records', 'assets', 'profile']) { bar.setActiveKey(k); assert.equal(bar.data.activeKey, k) }
+  assert.equal(require('../miniprogram/shell/tabs').visualKey('accounts'), 'assets')
+  assert.equal(require('../miniprogram/shell/tabs').visualKey('categories'), 'records')
+  assert.equal(require('../miniprogram/shell/tabs').visualKey('statistics'), 'dashboard')
+  assert.equal(require('../miniprogram/shell/tabs').visualKey('transactions'), 'records')
+  assert.equal(bar.data.choiceOpen, undefined)
 })
 
-test('点合并位先弹二选一，不直接切 tab', () => {
-  const bar = runtime().component()
-  bar.switchTab({ currentTarget: { dataset: { key: 'records' } } })
-  assert.equal(bar.data.choiceOpen, 'records')
-  assert.equal(bar.events.length, 0)
-  bar.switchTab({ currentTarget: { dataset: { key: 'accounts' } } })
-  assert.equal(bar.data.choiceOpen, 'accounts')
-})
-
-test('二选一选明细/统计 -> 触发 tabchange', () => {
-  const bar = runtime().component()
-  bar.switchTab({ currentTarget: { dataset: { key: 'records' } } })
-  bar.chooseRecords({ currentTarget: { dataset: { id: 'statistics' } } })
-  assert.equal(bar.data.choiceOpen, '')
-  const e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'statistics')
-})
-
-test('二选一选账户/分类 -> 触发 tabchange 切宿主面板（与明细·统计同一机制，不 navigateTo）', () => {
-  const h = runtime(), bar = h.component()
-  bar.switchTab({ currentTarget: { dataset: { key: 'accounts' } } })
-  bar.chooseAccounts({ currentTarget: { dataset: { id: 'accounts' } } })
-  assert.equal(bar.data.choiceOpen, '')
-  let e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'accounts')
-  bar.switchTab({ currentTarget: { dataset: { key: 'accounts' } } })
-  bar.chooseAccounts({ currentTarget: { dataset: { id: 'categories' } } })
-  e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'categories')
-  assert.equal(h.navigation.length, 0, '宿主内切面板，不应整页 navigateTo')
-})
-
-test('点「首页」「我的」直接 tabchange', () => {
+test('点「看板」「明细」「资产」「我的」直接 tabchange', () => {
   const bar = runtime().component()
   bar.data.activeKey = 'profile'
-  bar.switchTab({ currentTarget: { dataset: { key: 'home' } } })
+  bar.switchTab({ currentTarget: { dataset: { key: 'dashboard' } } })
   let e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'home')
-  bar.data.activeKey = 'home'
+  bar.data.activeKey = 'dashboard'
   bar.switchTab({ currentTarget: { dataset: { key: 'profile' } } })
   e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'profile')
 })

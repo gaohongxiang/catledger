@@ -41,7 +41,7 @@ test('底栏只保留导航和记账入口样式', function () {
   assert.match(tabStyle, /env\(safe-area-inset-bottom\)/)
   assert.match(tabStyle, /\.record-entry[\s\S]*width:\s*112rpx[\s\S]*height:\s*134rpx/)
   assert.match(tabStyle, /\.record-fab[\s\S]*width:\s*88rpx[\s\S]*border-radius:\s*999rpx/)
-  assert.match(read('miniprogram/custom-tab-bar/index.wxml'), /class="record-label">记账</)
+  assert.match(read('miniprogram/custom-tab-bar/index.wxml'), /class="record-label">添加</)
   assert.match(loginStyle, /min-height:\s*88rpx/)
 })
 

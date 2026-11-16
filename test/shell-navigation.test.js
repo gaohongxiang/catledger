@@ -68,7 +68,7 @@ test('首次切四个主Tab复用同一宿主与底栏，已挂载面板状态�
 test('导航标题由 data 声明，与当前 Tab 同批更新', () => {
   const { h, host } = fixture()
   assert.equal(host.data.activeTab, 'home')
-  assert.equal(host.data.navTitle, '招财猫记账本')
+  assert.equal(host.data.navTitle, '看板')
   const tabs = h.load('shell/tabs').tabs
   for (const tab of tabs) {
     host.selectTab(tab.id)

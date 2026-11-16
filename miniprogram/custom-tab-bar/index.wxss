@@ -105,6 +105,7 @@
   overflow-y: auto;
 }
 .entry-heading { padding-bottom: 26rpx; }
+.entry-group { display: block; margin: var(--layout-space-3) 0 12rpx; color: var(--theme-text-muted, #746a60); font-size: var(--font-caption, 24rpx); font-weight: 500; }
 .entry-title { color: var(--theme-ink, #29231e); font-size: var(--font-title, 40rpx); font-weight: 500; line-height: 1.4; }
 .entry-option {
   display: flex;

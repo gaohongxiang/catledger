@@ -1,8 +1,8 @@
 const tabs = [
-  { id: 'home', route: 'pages/index/index', title: '招财猫记账本' },
+  { id: 'home', route: 'pages/index/index', title: '看板' },
   { id: 'transactions', route: 'pages/transactions/index', title: '明细' },
   { id: 'statistics', route: 'pages/statistics/index', title: '统计' },
-  { id: 'accounts', route: 'pages/accounts/index', title: '账户管理' },
+  { id: 'accounts', route: 'pages/accounts/index', title: '资产' },
   { id: 'categories', route: 'pages/categories/index', title: '分类管理' },
   { id: 'profile', route: 'pages/profile/index', title: '我的' }
 ]
@@ -38,11 +38,11 @@ function resolveTab(id) {
 
 function isSubpage(id) { return Object.prototype.hasOwnProperty.call(subpages, id) }
 
-// 底栏可视位映射：首页=0 / 明细·统计=1 / 账户·分类=2 / 我的=3。
+// 底栏可视位映射：看板=0 / 明细（含分类管理）=1 / 资产=2 / 我的=3。
 function visualIndex(id) {
-  if (id === 'home') return 0
-  if (id === 'transactions' || id === 'statistics') return 1
-  if (id === 'accounts' || id === 'categories') return 2
+  if (id === 'home' || id === 'statistics') return 0
+  if (id === 'transactions' || id === 'categories') return 1
+  if (id === 'accounts') return 2
   if (id === 'profile') return 3
   if (subpages[id]) return visualIndex(subpages[id].parent)
   return -1
@@ -50,9 +50,9 @@ function visualIndex(id) {
 
 // 底栏高亮 key（字符串）：二级页沿用其 parent 的高亮位。
 function visualKey(id) {
-  if (id === 'home') return 'home'
-  if (id === 'transactions' || id === 'statistics') return 'records'
-  if (id === 'accounts' || id === 'categories') return 'accounts'
+  if (id === 'home' || id === 'statistics') return 'dashboard'
+  if (id === 'transactions' || id === 'categories') return 'records'
+  if (id === 'accounts') return 'assets'
   if (id === 'profile') return 'profile'
   if (subpages[id]) return visualKey(subpages[id].parent)
   return ''

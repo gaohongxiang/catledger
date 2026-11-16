@@ -1,28 +1,23 @@
 const app = getApp()
 const themeService = require('../theme/service')
-const { tabs: mainTabs, visualKey } = require('../shell/tabs')
-const api = require('../services/catledger-api')
+const { visualKey } = require('../shell/tabs')
 
 Component(themeService.component({
   data: {
     hidden: false,
     entryOpen: false,
     // activeKey：底栏高亮的唯一事实源（字符串 key，不是数组下标）。高亮 = item.key === activeKey。
-    activeKey: 'home',
+    activeKey: 'dashboard',
     // 底部四个可视位左右各两位，纯静态定义（不含 active 状态）。
-    // 左：首页(key=home)、明细·统计(key=records)；右：账户·分类(key=accounts)、我的(key=profile)。
+    // 左：看板(key=dashboard)、明细(key=records)；右：资产(key=assets)、我的(key=profile)。
     tabsLeft: [
-      { key: 'home', text: '首页', kind: 'single', tabId: 'home', iconPath: 'tab-home.svg', selectedIconPath: 'tab-home-active.svg' },
-      { key: 'records', text: '明细·统计', kind: 'records', iconPath: 'tab-list.svg', selectedIconPath: 'tab-list-active.svg' }
+      { key: 'dashboard', text: '看板', kind: 'single', tabId: 'home', iconPath: 'tab-home.svg', selectedIconPath: 'tab-home-active.svg' },
+      { key: 'records', text: '明细', kind: 'single', tabId: 'transactions', iconPath: 'tab-list.svg', selectedIconPath: 'tab-list-active.svg' }
     ],
     tabsRight: [
-      { key: 'accounts', text: '账户·分类', kind: 'accounts', iconPath: 'tab-wallet.svg', selectedIconPath: 'tab-wallet-active.svg' },
+      { key: 'assets', text: '资产', kind: 'single', tabId: 'accounts', iconPath: 'tab-wallet.svg', selectedIconPath: 'tab-wallet-active.svg' },
       { key: 'profile', text: '我的', kind: 'single', tabId: 'profile', iconPath: 'tab-user.svg', selectedIconPath: 'tab-user-active.svg' }
     ],
-    // 二选一弹层：'' 关闭；'records' 选明细/统计；'accounts' 选账户/分类
-    choiceOpen: '',
-    accountCount: 0,
-    categoryCount: 0,
   },
 
   lifetimes: {
@@ -84,66 +79,20 @@ Component(themeService.component({
       const key = event.currentTarget.dataset.key
       const all = this.data.tabsLeft.concat(this.data.tabsRight)
       const tab = all.find(t => t.key === key)
-      if (!tab) return
-      if (tab.kind === 'single') {
-        if (tab.key === this.data.activeKey) return
-        this.closeEntry()
-        this.triggerEvent('tabchange', { id: tab.tabId })
-        return
-      }
-      // 合并位：弹出二选一菜单（records/accounts）
+      if (!tab || tab.kind !== 'single') return
+      if (tab.key === this.data.activeKey) return
       this.closeEntry()
-      if (tab.kind === 'accounts') this.refreshCounts()
-      this.setData({ choiceOpen: tab.kind })
+      this.triggerEvent('tabchange', { id: tab.tabId })
     },
 
-    // 从已有缓存读账户/分类数量（不额外请求）；缓存缺失则保持上一次值/0。
-    refreshCounts: function () {
-      // 先从缓存读（免费）；缺什么再用轻量 catalog.get 补拉一次（它本身就带 accounts+categories）。
-      try {
-        const accounts = api.peek('accounts.list')
-        const catalog = api.peek('catalog.get')
-        if (accounts && Array.isArray(accounts.accounts)) this.setData({ accountCount: accounts.accounts.filter(a => !a.archived).length })
-        if (catalog && Array.isArray(catalog.categories)) {
-          this.setData({ categoryCount: catalog.categories.length,
-            accountCount: Array.isArray(catalog.accounts) ? catalog.accounts.filter(a => !a.archived).length : this.data.accountCount })
-          return
-        }
-        // 缓存不全：补拉一次 catalog.get（走缓存接口，不额外压后端）。
-        const self = this
-        api.callApi('catalog.get', {}).then(function (result) {
-          if (!result || !Array.isArray(result.categories)) return
-          self.setData({
-            categoryCount: result.categories.length,
-            accountCount: Array.isArray(result.accounts) ? result.accounts.filter(a => !a.archived).length : self.data.accountCount
-          })
-        }).catch(function () { /* 数量仅辅助展示，失败静默 */ })
-      } catch (_) { /* 数量仅辅助展示，失败不影响菜单 */ }
-    },
-
-    closeChoice: function () { if (this.data.choiceOpen) this.setData({ choiceOpen: '' }) },
-    keepChoiceOpen: function () {},
-
-    // 「明细·统计」二选一
-    chooseRecords: function (event) {
-      const id = event.currentTarget.dataset.id === 'statistics' ? 'statistics' : 'transactions'
-      this.setData({ choiceOpen: '' })
-      this.triggerEvent('tabchange', { id })
-    },
-
-    // 「账户·分类」二选一：切到宿主内的账户/分类面板（与明细·统计同一机制，底栏常驻）。
-    chooseAccounts: function (event) {
-      const id = event.currentTarget.dataset.id === 'categories' ? 'categories' : 'accounts'
-      this.setData({ choiceOpen: '' })
-      this.triggerEvent('tabchange', { id })
-    },
+    closeOverlay: function () {},
 
     openEntry: function () {
       if (!this._openingPage) this.setData({ entryOpen: true })
     },
 
     closeEntry: function () {
-      this.setData({ entryOpen: false, choiceOpen: '' })
+      this.setData({ entryOpen: false })
     },
 
     keepEntryOpen: function () {},
@@ -154,6 +103,18 @@ Component(themeService.component({
 
     openEditor: function () {
       this.openEntryPage('/pages/transaction-editor/index', '暂时无法打开记账，请重试')
+    },
+
+    openAccountBalance: function () {
+      this.closeEntry()
+      if (!this.isLoggedIn()) { this.requestLogin({ afterLogin: () => this.openAccountBalance() }); return }
+      require('../shell/router').openTab('accounts')
+    },
+
+    openCreditLimit: function () {
+      this.closeEntry()
+      if (!this.isLoggedIn()) { this.requestLogin({ afterLogin: () => this.openCreditLimit() }); return }
+      require('../shell/router').openTab('accounts')
     },
 
     openEntryPage: function (url, failureMessage) {
