@@ -2,6 +2,7 @@ const { digestParts } = require('./portable-digest')
 const { getRowSemantic } = require('./row-semantic-resolver')
 const { semanticBlockers } = require('./semantic-policy')
 const { importError } = require('./errors')
+const { isCreditCard } = require('./account-capabilities')
 
 const VERSION = 'repayment-channel-v1'
 const ALLOWED_REASONS = new Set(['category_required', 'ledger_account_required', 'repayment_account_required',
@@ -81,7 +82,7 @@ function pairFacts(bank, platform) {
   if (!platform.fieldSources.fundsProjection?.from || !bank.fieldSources.ledgerAccountReference?.paymentMethodKey) return null
   if (bankRows[0].sourceType !== 'bank' || !['alipay', 'wechat'].includes(platformRows[0].sourceType)) return null
   const account = bank.ledgerAccountFacts
-  if (!bank.ledgerAccountId || !account || account.type !== 'credit' || account.currency !== 'CNY' || account.archivedAt != null) return null
+  if (!bank.ledgerAccountId || !account || !isCreditCard(account) || account.currency !== 'CNY' || account.archivedAt != null) return null
   if (!bankRows.every(row => row.direction === 'income' && channel(row) === platformRows[0].sourceType) ||
       !platformRows.every(row => ['expense', 'neutral'].includes(row.direction)) || date(bankRows[0]) !== date(platformRows[0])) return null
   if (platform.ledgerAccountId && (!ASSETS.has(platform.ledgerAccountFacts?.type) || platform.ledgerAccountFacts.currency !== 'CNY' ||

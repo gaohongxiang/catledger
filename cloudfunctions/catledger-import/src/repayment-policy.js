@@ -1,15 +1,15 @@
 // 还款的纯规则：资金路径两端、本息费组成与交易草稿。客户端核对和正式入账共用。
 // 付款端只能是资产账户；收款端只能是负债账户。信用卡和其他负债都能创建分期/贷款计划，
 // 所以“能不能关联计划”就是“是不是负债账户”，不再按账户类型另开特例。
-const ASSET_TYPES = Object.freeze(['cash', 'bank', 'wallet', 'other_asset'])
-const LIABILITY_TYPES = Object.freeze(['credit', 'other_liability'])
+const { ASSET_TYPES, LEGACY_LIABILITY_TYPES } = require('./account-type-registry')
+const caps = require('./account-capabilities')
 function route(asset, debt) {
-  return Boolean(asset && debt && ASSET_TYPES.includes(asset.type) && LIABILITY_TYPES.includes(debt.type))
+  return Boolean(asset && debt && caps.isAsset(asset) && caps.isLiability(debt))
 }
 // 导入还款什么时候要落一条贷款付款记录：用户明确关联了计划，或收款端是贷款账户（还入即视为还这笔贷款）。
 // 信用卡不关联计划时只是一次卡债清偿，不产生待分配付款。
 function writesLoanPayment(decision, debt) {
-  return Boolean(decision && debt && (decision.mode === 'associate' || debt.type === 'other_liability'))
+  return Boolean(decision && debt && (decision.mode === 'associate' || caps.isLoan(debt)))
 }
 function createRepaymentPolicy(error) {
   function id(value) {
@@ -63,4 +63,4 @@ function createRepaymentPolicy(error) {
   }
   return { id, amount, normalize, drafts, route }
 }
-module.exports = { createRepaymentPolicy, route, writesLoanPayment, ASSET_TYPES, LIABILITY_TYPES }
+module.exports = { createRepaymentPolicy, route, writesLoanPayment, ASSET_TYPES, LIABILITY_TYPES: LEGACY_LIABILITY_TYPES }

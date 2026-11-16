@@ -9,6 +9,7 @@ const { PERIOD_SQL,publicPeriod } = require('./loan-period-repository')
 const { ITEM_SELECT,publicItem,canonicalItem,insertItem } = require('./installment-items')
 const { buildView,updateProgress } = require('./installment-view')
 const { attachSource } = require('./installment-link')
+const { isCreditCard } = require('./account-capabilities')
 
 async function loadView(c,uid,loan) {
   const [periods]=await c.execute(PERIOD_SQL+' WHERE p.uid=? AND p.loan_id=? GROUP BY p.uid,p.period_id ORDER BY p.period_number LIMIT 601',[uid,loan.loanId])
@@ -190,7 +191,7 @@ function createInstallmentService({getPool,selectLoan}) {
         const [[account]]=await c.execute('SELECT type,archived_at AS archivedAt FROM catledger_accounts WHERE uid=? AND account_id=? FOR UPDATE',[uid,loan.accountId])
         if (!account || account.archivedAt!=null) throw ledgerError('ACCOUNT_INACTIVE')
         // 信用卡利息记在信用账户，随后整单转账清偿；不制造银行卡扣款。
-        if (account.type!=='credit') throw ledgerError('VALIDATION_ERROR')
+        if (!isCreditCard(account)) throw ledgerError('VALIDATION_ERROR')
         const time=parseLocalDateTime(row.dueDate+'T12:00:00',-480)
         for (const component of ['interest','fee']) {
           const amount=row[component+'Minor']

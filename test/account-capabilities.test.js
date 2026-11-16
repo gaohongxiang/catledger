@@ -2,6 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const registry = require('../cloudfunctions/catledger-import/src/account-type-registry')
 const caps = require('../cloudfunctions/catledger-import/src/account-capabilities')
+const typePolicy = require('../cloudfunctions/catledger-import/src/account-type-policy')
+const draftPolicy = require('../cloudfunctions/catledger-import/src/account-draft-policy')
 
 const account = (type, nature) => ({ type, nature })
 
@@ -49,4 +51,13 @@ test('installment capability includes credit and loan, excludes borrow', () => {
   assert.equal(caps.isLoanPaymentTarget(account('loan', 'liability')), true)
   assert.equal(caps.isLoanPaymentTarget(account('borrow', 'liability')), false)
   assert.equal(caps.isLoanPaymentTarget(account('credit', 'liability')), false)
+})
+
+
+test('R1 keeps account creation and draft validation on the legacy six types', () => {
+  assert.deepEqual([...typePolicy.TYPES], ['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability'])
+  assert.equal(draftPolicy.NATURES.loan, undefined)
+  assert.equal(draftPolicy.NATURES.borrow, undefined)
+  assert.equal(draftPolicy.validate({ type: 'credit', name: '测试卡', currency: 'CNY' }).nature, 'liability')
+  assert.throws(() => draftPolicy.validate({ type: 'loan', name: '测试贷款', currency: 'CNY' }), /VALIDATION_ERROR/)
 })

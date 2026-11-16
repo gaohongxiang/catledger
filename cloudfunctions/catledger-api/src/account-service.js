@@ -8,15 +8,9 @@ const { executeIdempotentMutation } = require('./ledger-transaction')
 const { parseLocalDateTime } = require('./local-time')
 const { minorUnitsToString, parseMinorUnits } = require('./money')
 const { accountTotals } = require('./net-worth')
+const { LEGACY_TYPE_TO_NATURE } = require('./account-type-registry')
 
-const ACCOUNT_TYPES = Object.freeze({
-  cash: 'asset',
-  bank: 'asset',
-  wallet: 'asset',
-  credit: 'liability',
-  other_asset: 'asset',
-  other_liability: 'liability'
-})
+const ACCOUNT_TYPES = LEGACY_TYPE_TO_NATURE
 const MAX_BATCH_ACCOUNTS = 20
 
 function parseVersion(value) {

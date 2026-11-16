@@ -2,6 +2,7 @@ const { randomUUID } = require('node:crypto')
 const { executeLedgerRead } = require('./ledger-read')
 const { executeIdempotentMutation } = require('./ledger-transaction')
 const { ledgerError } = require('./ledger-errors')
+const { canHoldInstallmentPlan } = require('./account-capabilities')
 const { validateId,parseVersion } = require('./transaction-domain')
 const { fullPlan } = require('./installment-view')
 const domain = require('./loan-charge-domain')
@@ -11,7 +12,7 @@ const { digestRequest } = require('./request-digest')
 
 async function validateChargeAccount(c,uid,accountId) {
   const [[account]]=await c.execute('SELECT type,archived_at AS archivedAt FROM catledger_accounts WHERE uid=? AND account_id=?',[uid,accountId])
-  if (!account || !['credit','other_liability'].includes(account.type)) throw ledgerError('VALIDATION_ERROR')
+  if (!account || !canHoldInstallmentPlan(account)) throw ledgerError('VALIDATION_ERROR')
   if (account.archivedAt!=null) throw ledgerError('ACCOUNT_INACTIVE')
 }
 async function category(c,uid,id) {

@@ -25,6 +25,7 @@ const CREATABLE_TYPES = LEGACY_TYPES
 const ALL_TYPES = Object.freeze(Object.keys(TARGET_TYPE_TO_NATURE))
 
 const ASSET_TYPES = Object.freeze(['cash', 'bank', 'wallet', 'other_asset'])
+const LEGACY_LIABILITY_TYPES = Object.freeze(['credit', 'other_liability'])
 const LIABILITY_TYPES = Object.freeze(['credit', 'loan', 'borrow', 'other_liability'])
 const INSTALLMENT_CAPABLE_TYPES = Object.freeze(['credit', 'loan', 'other_liability'])
 const CREDIT_CARD_TYPES = Object.freeze(['credit'])
@@ -54,6 +55,7 @@ module.exports = {
   CREATABLE_TYPES,
   ALL_TYPES,
   ASSET_TYPES,
+  LEGACY_LIABILITY_TYPES,
   LIABILITY_TYPES,
   INSTALLMENT_CAPABLE_TYPES,
   CREDIT_CARD_TYPES,

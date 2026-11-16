@@ -1,4 +1,5 @@
 const { importError } = require('./errors')
+const { isCreditCard } = require('./account-capabilities')
 const { hintOf, isPlanSource } = require('./installment-business')
 
 // 零流水登记仍是已处理来源。只读当前仍已入账的批次，撤销后的来源可以重新处理。
@@ -40,7 +41,7 @@ async function validatePlan(connection, uid, event) {
     FROM catledger_loans l JOIN catledger_accounts a ON a.uid=l.uid AND a.account_id=l.account_id
     WHERE l.uid=? AND l.loan_id=? AND a.archived_at IS NULL FOR UPDATE`, [uid, plan.loanId])
   if (!loan || loan.kind !== 'installment' || loan.archivedAt != null || loan.deletedAt != null ||
-      loan.accountId !== event.ledgerAccountId || loan.accountType !== 'credit' ||
+      loan.accountId !== event.ledgerAccountId || !isCreditCard({ type: loan.accountType }) ||
       Number(loan.terms) !== Number(plan.totalTerms) || hint.totalTerms && Number(loan.terms) !== Number(hint.totalTerms)) {
     throw importError('LOAN_SOURCE_MISMATCH')
   }

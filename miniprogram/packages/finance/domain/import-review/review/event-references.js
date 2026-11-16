@@ -8,6 +8,7 @@ const { inspectPaymentAccounts, paymentResolutionForEvent } = require('../paymen
 const { isAggregateRepayment, repaymentAllocationsForEvent } = require('../repayment-allocation')
 const repaymentOwnership = require('../repayment-ownership')
 const evidence = require('../funds-evidence')
+const { isLiability } = require('../account-capabilities')
 
 function fieldSourcesOf(event) {
   return event && event.fieldSources || {}
@@ -72,7 +73,7 @@ function referenceFailure(event, catalog) {
     if (event.counterpartyLedgerAccountId && ((fieldSources.paymentAccountReferences || []).some(ref => ref.memberRole === 'payment_target') ||
       repaymentOwnership.decisionFor(event)?.owner === 'self' && repaymentOwnership.decisionFor(event)?.version === repaymentOwnership.VERSION)) {
       const target = byId.get(event.counterpartyLedgerAccountId)
-      if (!target || !['credit', 'other_liability'].includes(target.type)) return 'target_type'
+      if (!target || !isLiability(target)) return 'target_type'
     }
   }
   if (event.categoryId) {

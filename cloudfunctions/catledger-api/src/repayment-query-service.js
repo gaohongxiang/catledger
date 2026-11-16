@@ -6,8 +6,7 @@ const { selectPayment, selectAllocations } = require('./loan-payment-repository'
 const { decodeCursor, encodeCursor } = require('./cursor')
 const { parseMonth } = require('./local-time')
 const { repaymentEvidence } = require('./repayment-evidence')
-const ASSETS = ['cash','bank','wallet','other_asset']
-const LIABILITIES = ['credit','other_liability']
+const { isAsset, isLiability, isLoan, isCreditCard } = require('./account-capabilities')
 const FIELDS = ['principal','interest','fee']
 const booking = require('./repayment-booking').createRepaymentBooking(ledgerError)
 function candidate(row, accounts, repayment = null) {
@@ -15,7 +14,7 @@ function candidate(row, accounts, repayment = null) {
   const source = accounts.find(a => a.accountId === row.sourceAccountId)
   const target = accounts.find(a => a.accountId === repayment.liabilityAccountId)
   // 信用账户整单还款只是转账；分期不能从这笔总额支付推断。
-  if (!['transfer','expense'].includes(row.type) || !source || !target || !ASSETS.includes(source.type) || target.type !== 'other_liability') return null
+  if (!['transfer','expense'].includes(row.type) || !source || !target || !isAsset(source) || !isLoan(target)) return null
   return { accountId: target.accountId, name: target.name, type: target.type,
     inactive: source.archivedAt != null || target.archivedAt != null }
 }
@@ -96,7 +95,7 @@ async function transactionContext(connection, uid, transactionId) {
   if (row.type === 'transfer') {
     const [accounts] = await connection.execute('SELECT account_id AS accountId,name,type,archived_at AS archivedAt FROM catledger_accounts WHERE uid=? AND account_id IN (?,?)', [uid,row.sourceAccountId,row.destinationAccountId])
     const source = accounts.find(a => a.accountId === row.sourceAccountId), target = accounts.find(a => a.accountId === row.destinationAccountId)
-    if (source && target && ASSETS.includes(source.type) && target.type === 'credit' && source.archivedAt == null && target.archivedAt == null) {
+    if (source && target && isAsset(source) && isCreditCard(target) && source.archivedAt == null && target.archivedAt == null) {
       try {
         const selected = await require('./loan-source').loadSource(connection,uid,[row.transactionId])
         if (selected.transactions.length === 1) return { state:'allocatable',transaction:transactionToPublic(row),
@@ -117,7 +116,7 @@ function createRepaymentQueryService({ getPool }) {
       if (filters.accountId) {
         const [[account]] = await connection.execute('SELECT type FROM catledger_accounts WHERE uid=? AND account_id=?', [uid,filters.accountId])
         if (!account) throw ledgerError('NOT_FOUND')
-        if (!LIABILITIES.includes(account.type)) throw ledgerError('VALIDATION_ERROR')
+        if (!isLiability(account)) throw ledgerError('VALIDATION_ERROR')
       }
       let cursor = null
       if (data.cursor) {

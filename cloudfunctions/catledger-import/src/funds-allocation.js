@@ -1,6 +1,7 @@
 const { paymentResolutionForEvent } = require('./payment-resolution')
 const { isAggregateRepayment, repaymentAllocationsForEvent } = require('./repayment-allocation')
 const fundsEvidence = require('./funds-evidence')
+const { isLiability } = require('./account-capabilities')
 
 // 分配决定只有一个解释入口。来源候选不参与账户授权；账户元数据由调用方按 uid 锁定。
 function eventAllocation(event) {
@@ -27,7 +28,7 @@ function allocationAccountsValid(event, plan, accounts) {
   return [...from, ...to].every((id) => {
     const account = accounts.get(id)
     return account && account.currency === event.currency && account.archivedAt == null
-  }) && to.every((id) => !from.includes(id) && ['credit', 'other_liability'].includes(accounts.get(id).type))
+  }) && to.every((id) => !from.includes(id) && isLiability(accounts.get(id)))
 }
 
 function allocationTransactionDrafts(event, plan) {

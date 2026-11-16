@@ -1,6 +1,7 @@
 // 用户保存勾选的已还期次就是本次记账意图；不要求另一份自动记费授权。
 // 只在持有用户写锁的事务里调用，历史费用与余额保全、进度和回执一起提交。
 const { ledgerError } = require('./ledger-errors')
+const { canHoldInstallmentPlan } = require('./account-capabilities')
 const { parseLocalDateTime } = require('./local-time')
 const { fullPlan, progressOf } = require('./installment-view')
 const { ITEM_SELECT, publicItem } = require('./installment-items')
@@ -21,7 +22,7 @@ function selections(input, terms) {
 async function context(c, uid, loan) {
   const [[account]] = await c.execute('SELECT type,archived_at AS archivedAt FROM catledger_accounts WHERE uid=? AND account_id=?', [uid, loan.accountId])
   if (!account || account.archivedAt != null) throw ledgerError('ACCOUNT_INACTIVE')
-  if (!['credit', 'other_liability'].includes(account.type)) throw ledgerError('VALIDATION_ERROR')
+  if (!canHoldInstallmentPlan(account)) throw ledgerError('VALIDATION_ERROR')
   const {contract}=await store.ensureContract(c,uid,loan,{
     contractId:loan.chargeContractId,originKind:loan.originKind||'historical',
     authorization:{schema:1,mode:'paused',simpleRepayment:true,coverageOnly:true}

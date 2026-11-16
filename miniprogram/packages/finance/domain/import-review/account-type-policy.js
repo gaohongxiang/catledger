@@ -1,7 +1,9 @@
 const { expectedAccountType } = require('./payment-account')
 const { ASSETS, DEBTS, funds } = require('./funds-route')
+const { CREATABLE_TYPES } = require('./account-type-registry')
 
-const TYPES = Object.freeze(['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability'])
+// R1：创建白名单保持旧六类；R2 才把 loan/borrow 放入登记表。
+const TYPES = CREATABLE_TYPES
 
 function actualSide(event = {}, role = 'subject') {
   if (role === 'mapping_from' || role === 'from' || /^payment_component_\d+$/.test(role)) return 'source'

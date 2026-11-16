@@ -5,6 +5,7 @@ const { randomUUID } = require('node:crypto')
 const { executeIdempotentMutation } = require('./ledger-transaction')
 const { executeLedgerRead } = require('./ledger-read')
 const { ledgerError } = require('./ledger-errors')
+const { canHoldInstallmentPlan } = require('./account-capabilities')
 const { validateId, parseVersion } = require('./transaction-domain')
 const { loanMetadata, publicLoan } = require('./loan-domain')
 const { decodeCursor, encodeCursor } = require('./cursor')
@@ -30,7 +31,7 @@ async function validateLiability(connection, uid, accountId) {
     WHERE uid=? AND account_id=? FOR UPDATE`, [uid, accountId])
   if (!account) throw ledgerError('NOT_FOUND')
   if (account.archivedAt != null) throw ledgerError('ACCOUNT_INACTIVE')
-  if (!['credit','other_liability'].includes(account.type)) throw ledgerError('VALIDATION_ERROR')
+  if (!canHoldInstallmentPlan(account)) throw ledgerError('VALIDATION_ERROR')
   if (account.currency !== 'CNY') throw ledgerError('UNSUPPORTED_CURRENCY')
 }
 function createLoanService({ getPool, now = Date.now }) {

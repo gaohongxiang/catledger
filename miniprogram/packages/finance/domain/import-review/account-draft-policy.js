@@ -1,5 +1,7 @@
-const NATURES = Object.freeze({ cash: 'asset', bank: 'asset', wallet: 'asset', credit: 'liability',
-  other_asset: 'asset', other_liability: 'liability' })
+const { LEGACY_TYPE_TO_NATURE } = require('./account-type-registry')
+
+// R1：仍只允许旧六类；R2 再切到 TARGET_TYPE_TO_NATURE。
+const NATURES = LEGACY_TYPE_TO_NATURE
 const NAME_CONFLICT = '已有同名账户，请修改名称或明确选择已有账户'
 const error = (code, message) => Object.assign(new Error(message || code), { code, publicCode: code })
 function normalizeName(value) {

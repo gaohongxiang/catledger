@@ -3,6 +3,7 @@ const { importError } = require('./errors')
 const draftPolicy = require('./account-draft-policy')
 const identity = require('./local-review-identity')
 const { digestParts } = require('./portable-digest')
+const { isLiability } = require('./account-capabilities')
 const ACCOUNT_NATURES = draftPolicy.NATURES
 const normalizeAccountName = draftPolicy.normalizeName
 
@@ -73,7 +74,7 @@ async function stageRepaymentAllocationDrafts(connection, uid, updateId, allocat
         Boolean(item.accountId) === Boolean(item.accountDraft)) throw importError('VALIDATION_ERROR')
     if (!item.accountDraft) { result.push(item); continue }
     const draft = item.accountDraft
-    if (!['credit', 'other_liability'].includes(draft.type) || draft.currency !== 'CNY') throw importError('VALIDATION_ERROR')
+    if (!isLiability(draft) || draft.currency !== 'CNY') throw importError('VALIDATION_ERROR')
     const accountId = await stageAccountDraft(connection, uid, updateId, draft, actionId,
       { creationKey: digestParts('repayment-account-creation-v1', actionId, String(index)) })
     result.push({ accountId, amountMinor: item.amountMinor })

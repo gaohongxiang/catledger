@@ -5,6 +5,8 @@ const { ledgerError } = require('./ledger-errors')
 const { parseLocalDateTime } = require('./local-time')
 const { today } = require('./loan-charge-domain')
 const store = require('./loan-charge-store')
+const { INSTALLMENT_CAPABLE_TYPES } = require('./account-type-registry')
+const INSTALLMENT_TYPE_SQL = INSTALLMENT_CAPABLE_TYPES.map(type => `'${type}'`).join(',')
 
 // 每次重新选择缺项，无客户端日期或偏移决定写入范围；收费唯一键保住跨批次/换请求号重试。
 const DUE_FROM = `FROM catledger_loan_charges f
@@ -13,7 +15,7 @@ const DUE_FROM = `FROM catledger_loan_charges f
   JOIN catledger_accounts a ON a.uid=k.uid AND a.account_id=k.account_id
   JOIN catledger_categories g ON g.uid=f.uid AND g.category_id=f.category_id
   WHERE f.uid=? AND f.state='planned' AND l.archived_at IS NULL AND a.archived_at IS NULL
-    AND a.type IN ('credit','other_liability') AND g.archived_at IS NULL AND g.kind='expense'
+    AND a.type IN (${INSTALLMENT_TYPE_SQL}) AND g.archived_at IS NULL AND g.kind='expense'
     AND f.charge_date<=? AND f.charge_date>=JSON_UNQUOTE(JSON_EXTRACT(k.authorization_json,'$.fromDate'))
     AND f.charge_date<=JSON_UNQUOTE(JSON_EXTRACT(k.authorization_json,'$.throughDate'))
     AND (JSON_UNQUOTE(JSON_EXTRACT(k.authorization_json,'$.mode'))='auto'

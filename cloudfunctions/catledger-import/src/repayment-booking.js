@@ -1,6 +1,7 @@
 // 两个独立云函数包保持此模块完全一致，scripts/check.js 检查部署副本。
 const { randomUUID } = require('node:crypto')
 const { route, writesLoanPayment } = require('./repayment-policy')
+const { isLoan } = require('./account-capabilities')
 const DETAILS = `SELECT d.payment_id AS paymentId,d.liability_account_id AS liabilityAccountId,
   d.principal_minor AS principalMinor,d.interest_minor AS interestMinor,d.fee_minor AS feeMinor,
   d.interest_treatment AS interestTreatment,d.fee_treatment AS feeTreatment,
@@ -102,7 +103,7 @@ function createRepaymentBooking(error) {
   // 手工“记还款”只服务贷款账户：信用卡的还款来自真实流水，导入后按需关联计划。
   async function persist(connection, uid, input, options = {}) {
     const accounts = await validateRelations(connection, uid, input)
-    if (accounts.debt.type !== 'other_liability') throw error('VALIDATION_ERROR')
+    if (!isLoan(accounts.debt)) throw error('VALIDATION_ERROR')
     return persistLoan(connection, uid, input, options)
   }
   // 导入还款的落账：校验两端和分类。关联了计划才写贷款付款记录（信用卡的分期计划同样如此）；

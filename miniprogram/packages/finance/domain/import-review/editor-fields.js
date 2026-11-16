@@ -1,5 +1,6 @@
 // 单笔编辑的有效文本与真实资金角色；原始凭据保持独立。
 const { ASSETS, DEBTS, MOVEMENTS, has, overrides, funds } = require('./funds-route')
+const { isCreditCard } = require('./account-capabilities')
 function effectiveText(event, source = event) {
   const value = overrides(event)
   return { counterparty: has(value, 'counterparty') ? value.counterparty : source.counterparty || '',
@@ -7,14 +8,14 @@ function effectiveText(event, source = event) {
 }
 function accountRolesValid(event, accounts) {
   const fields = event.fieldSources || {}, primary = fields.installment
-  if (require('./installment-business').isRegistration(event)) return !event.ledgerAccountId || accounts.get(event.ledgerAccountId)?.type === 'credit'
+  if (require('./installment-business').isRegistration(event)) return !event.ledgerAccountId || isCreditCard(accounts.get(event.ledgerAccountId))
   if (fields.repaymentChannelResolution) {
     return require('./repayment-channel').relationValid(event) &&
       (!event.ledgerAccountId || ASSETS.has(accounts.get(event.ledgerAccountId)?.type)) &&
-      accounts.get(event.counterpartyLedgerAccountId)?.type === 'credit'
+      isCreditCard(accounts.get(event.counterpartyLedgerAccountId))
   }
   if (primary && primary.creditStatement && primary.component === 'principal') {
-    return !event.ledgerAccountId || accounts.get(event.ledgerAccountId)?.type === 'credit'
+    return !event.ledgerAccountId || isCreditCard(accounts.get(event.ledgerAccountId))
   }
   if (fields.repaymentOwnership && fields.repaymentOwnership.owner === 'other' && event.ledgerAccountId && !ASSETS.has(accounts.get(event.ledgerAccountId)?.type)) return false
   if (!['borrow', 'repayment'].includes(event.economicNature)) return true

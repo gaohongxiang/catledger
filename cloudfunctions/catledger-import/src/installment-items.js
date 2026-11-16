@@ -1,6 +1,7 @@
 // 两支云函数独立打包相同领域文件；任何入账/关联都在原用户锁事务中执行。
 const { randomUUID } = require('node:crypto')
 const { planNameFromItem, confirmedPlan } = require('./installment-plan')
+const { isCreditCard } = require('./account-capabilities')
 const fail = code => { throw Object.assign(new Error(code), { code, publicCode: code }) }
 // 计划名是账单事实的持久副本：本金摘要去掉期次后缀。利息／手续费行自身摘要只有
 // “分期付款利息”这类泛称，不能当计划名；只有人工指定或整理阶段已判定的归属才落库。
@@ -108,7 +109,7 @@ async function prepareImport(c,uid,event,identityIds,reviewedTransactionId=null)
     : !['expense','fee'].includes(event.economicNature)) return null
   if (evidence.creditStatement!==true) fail('LOAN_SOURCE_MISMATCH')
   const [[account]]=await c.execute('SELECT type FROM catledger_accounts WHERE uid=? AND account_id=?',[uid,event.ledgerAccountId])
-  if (!account || account.type!=='credit') fail('LOAN_SOURCE_MISMATCH')
+  if (!account || !isCreditCard(account)) fail('LOAN_SOURCE_MISMATCH')
   const identityId=identityIds.length===1?identityIds[0]:null
   // 归属优先级：真实合同编号绑定 → （无编号时）用户上次手动归属的合成绑定 → 计划指纹唯一命中。
   // 都判不准则不自动归属，留待核对让用户点选（绝不按金额/名字猜）。
