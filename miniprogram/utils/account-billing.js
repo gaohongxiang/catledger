@@ -13,6 +13,7 @@ function draft(account) {
     statementDay: account.statementDay || 0,
     repaymentDay: account.repaymentDay || 0,
     creditLimitYuan: account.creditLimitMinor == null ? '' : money.minorToYuan(account.creditLimitMinor),
+    availableLimitYuan: account.availableLimitMinor == null ? '' : money.minorToYuan(account.availableLimitMinor),
     openDate: account.openDate || '',
     statementDueYuan: toYuan(account.statementDueMinor),
     statementMinimumYuan: toYuan(account.statementMinimumMinor),
@@ -37,6 +38,9 @@ function payload(values) {
   const yuan = String(values.creditLimitYuan || '').trim()
   result.creditLimitMinor = yuan ? money.yuanToMinor(yuan, { allowZero: true }) : null
   assertAmount(result.creditLimitMinor, '信用额度')
+  const availableYuan = String(values.availableLimitYuan || '').trim()
+  result.availableLimitMinor = availableYuan ? money.yuanToMinor(availableYuan, { allowZero: true }) : null
+  assertAmount(result.availableLimitMinor, '可用额度')
 
   const openDate = String(values.openDate || '').trim()
   if (openDate && !/^\d{4}(-\d{2}(-\d{2})?)?$/u.test(openDate)) throw new Error('开户日期可只填年份、年月或年月日，或留空')
@@ -60,7 +64,7 @@ function payload(values) {
 }
 
 function assertSaved(result, fields) {
-  if (['statementDay', 'repaymentDay', 'creditLimitMinor', 'openDate', 'statementDueMinor', 'statementMinimumMinor',
+  if (['statementDay', 'repaymentDay', 'creditLimitMinor', 'availableLimitMinor', 'openDate', 'statementDueMinor', 'statementMinimumMinor',
     'statementDueDate', 'statementCycle'].some(function (key) { return result[key] !== fields[key] })) {
     throw new Error('账单设置未确认保存，请重新打开账户核对')
   }

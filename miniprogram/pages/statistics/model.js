@@ -133,11 +133,12 @@ function buildLiabilityView(liabilities, tokens) {
     return (percent > 0 && percent < 1 ? 1 : Math.max(0, Math.min(100, percent))) + '%'
   }
   const rows = (source.accounts || []).map(row => {
+    const pending = row.debtMinor == null
     return Object.assign({}, row, {
       nameText: row.name || '未命名账户',
-      debtText: money.formatMinor(row.debtMinor),
-      debtShareText: shareText(row.debtShareBasisPoints),
-      debtBarWidth: barWidth(row.debtShareBasisPoints),
+      debtText: pending ? '待补充' : money.formatMinor(row.debtMinor),
+      debtShareText: pending ? '—' : shareText(row.debtShareBasisPoints),
+      debtBarWidth: pending ? '0%' : barWidth(row.debtShareBasisPoints),
       interestText: money.formatMinor(row.interestMinor),
       interestShareText: shareText(row.interestShareBasisPoints),
       interestBarWidth: barWidth(row.interestShareBasisPoints),
@@ -177,7 +178,8 @@ function buildLiabilityView(liabilities, tokens) {
     interestRows: interestRows,
     hasInterest: interestRows.length > 0,
     // 用于小标题上的「N 个负债账户」
-    accountCount: rows.length
+    accountCount: rows.length,
+    pendingCount: Number(source.pendingCount || rows.filter(row => row.debtMinor == null).length)
   }
 }
 

@@ -13,9 +13,9 @@ test('资产账户区分待校正，负债账户按欠款显示待还/已还清�
   const view = buildAccountsView(accounts, netWorthTotals(accounts))
 
   const liab = id => view.liabilities.find(a => a.accountId === id)
-  assert.equal(view.assetCorrectionCount, 1)
-  assert.equal(view.assets[0].stateText, '待校正')
-  assert.equal(view.assets[0].amountTone, 'amount-warning')
+  assert.equal(view.assetCorrectionCount, 0)
+  assert.equal(view.assets[0].stateText, '可用余额')
+  assert.equal(view.assets[0].amountTone, '')
   // 欠款为 0 → 已还清，不再是「溢缴余额」
   assert.equal(liab('paid').stateText, '已还清')
   assert.equal(liab('paid').balanceLabel, '欠款')

@@ -43,7 +43,9 @@ const ACCOUNT_TYPE_OPTIONS = Object.freeze([
     { value: 'wallet', label: '平台钱包' },
     { value: 'credit', label: '信用卡 / 消费信贷' },
     { value: 'other_asset', label: '其他资产' },
-    { value: 'other_liability', label: '其他负债' }
+    { value: 'other_liability', label: '其他负债' },
+    { value: 'loan', label: '贷款' },
+    { value: 'borrow', label: '其他借款' }
   ])
 
 function sheetCategoryKind(page, sheet) {

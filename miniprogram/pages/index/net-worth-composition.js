@@ -44,7 +44,7 @@ function side(accounts, isLiability) {
     // 调用方只传入未归档账户（与后端 net-worth 口径一致），构成条总额才和净值卡对得上。
     const minor = isLiability
       ? absMinor(account.debtMinor == null ? '0' : account.debtMinor)
-      : absMinor(account.bookBalanceMinor)
+      : absMinor(account.displayBalanceMinor != null ? account.displayBalanceMinor : account.bookBalanceMinor)
     if (minor === 0n) return
     items.push({ accountId: account.accountId || account.name, name: shortAccountName(account.name), minor: minor })
   })

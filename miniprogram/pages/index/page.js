@@ -252,8 +252,9 @@ function createHomePage(dependencies) {
           const cashFlowTrend = Array.isArray(dashboard.cashFlowTrend) ? dashboard.cashFlowTrend : []
           // 资产/负债/净资产合计一律取后端 net-worth 真源（只算未归档），前端不再自己累加，保证与账户总览同口径。
           const planPromptCount = (Array.isArray(dashboard.accounts) ? dashboard.accounts : []).filter(function (account) {
-            const debtMinor = account.debtMinor == null ? '0' : String(account.debtMinor)
-            return account.nature === 'liability' && !account.archived && account.needsInstallmentPlan && debtMinor !== '0'
+            const debtMinor = account.debtMinor == null ? null : String(account.debtMinor)
+            return account.nature === 'liability' && !account.archived && account.needsInstallmentPlan &&
+              (debtMinor == null || debtMinor !== '0')
           }).length
           // 本月收支不再上首屏：导入滞后一个月，本月结构性为 0，摆在净资产旁边会读成「这个月没花钱」。
           // 构成条的总额必须与净值卡「资产／负债」一致，因此只取未归档账户（与后端 net-worth 口径相同）。
@@ -266,7 +267,7 @@ function createHomePage(dependencies) {
             expenseText: money.formatMinor(dashboard.summary.expenseMinor),
             assetsText: totals.assetsText,
             // 首页约定：负债为 0 显示「—」（账户页显示 ¥0.00），只影响展示，不改数据。
-            liabilitiesText: totals.liabilitiesMinor === '0' ? '—' : totals.liabilitiesText,
+            liabilitiesText: totals.pendingDebtCount > 0 ? '待补充' : (totals.liabilitiesMinor === '0' ? '—' : totals.liabilitiesText),
             liabilitiesInterestText: totals.liabilitiesInterestText,
             assetShares: shares.assets,
             liabilityShares: shares.liabilities,
@@ -302,11 +303,11 @@ function createHomePage(dependencies) {
               return assets.concat(liabilities)
             })().map(function (account) {
               const liability = account.nature === 'liability'
-              const debtMinor = account.debtMinor == null ? '0' : String(account.debtMinor)
-              const hasDebt = debtMinor !== '0' && debtMinor.charAt(0) !== '-'
-              const directionText = liability ? (hasDebt ? '待还' : '已还清') : '余额'
+              const debtMinor = account.debtMinor == null ? null : String(account.debtMinor)
+              const hasDebt = debtMinor != null && debtMinor !== '0' && debtMinor.charAt(0) !== '-'
+              const directionText = liability ? (debtMinor == null ? '待补充' : (hasDebt ? '待还' : '已还清')) : '余额'
               return Object.assign({}, account, {
-                balanceText: liability ? money.formatMinor(debtMinor) : money.formatMinor(account.displayBalanceMinor),
+                balanceText: liability ? (debtMinor == null ? '待补充' : money.formatMinor(debtMinor)) : money.formatMinor(account.displayBalanceMinor),
                 directionText: directionText,
                 iconPath: ACCOUNT_ICONS[account.type] || ACCOUNT_ICONS.other_asset
               })

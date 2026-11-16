@@ -15,6 +15,11 @@ function presentTotals(totals) {
   const liabilitiesMinor = sum.liabilitiesMinor == null ? '0' : String(sum.liabilitiesMinor)
   const netWorthMinor = sum.netWorthMinor == null ? '0' : String(sum.netWorthMinor)
   const interestMinor = sum.liabilitiesInterestMinor == null ? '0' : String(sum.liabilitiesInterestMinor)
+  const pendingDebtCount = Number(sum.pendingDebtCount || 0)
+  const pendingAssetCount = Number(sum.pendingAssetCount || 0)
+  const netWorthComplete = sum.netWorthComplete == null
+    ? pendingDebtCount === 0 && pendingAssetCount === 0
+    : Boolean(sum.netWorthComplete)
   return {
     // 原始分单位，供需要再计算的地方（如判负）使用
     assetsMinor: assetsMinor,
@@ -26,6 +31,12 @@ function presentTotals(totals) {
     liabilitiesText: money.formatMinor(liabilitiesMinor),
     netWorthText: money.formatMinor(netWorthMinor),
     netWorthTone: isNegative(netWorthMinor) ? 'amount-liability' : '',
+    pendingDebtCount,
+    pendingAssetCount,
+    netWorthComplete,
+    pendingNoteText: netWorthComplete
+      ? ''
+      : '合计含 ' + [pendingDebtCount ? pendingDebtCount + ' 项负债待补充' : '', pendingAssetCount ? pendingAssetCount + ' 项资产待补充' : ''].filter(Boolean).join('、') + '，净资产按已知项显示',
     // 总利息（所有负债账户分期全期总利息）：独立一格时始终显示金额（0 也给 ¥0.00）。
     totalInterestText: money.formatMinor(interestMinor),
     // 兼容「其中利息」这种 0 时省略的次要展示：为 0 时返回空串。

@@ -50,14 +50,16 @@ function statementMonthText(account) {
 // 负债账户按「欠款」展示：总欠款（账单本期应还 + 未来未到期次分期剩余本息）。
 // 欠款 > 0 显示「待还」，= 0 显示「已还清」。没导入账单/没本期应还 = 没欠款，属正常，不提示"待确认"。
 function decorateAccount(account) {
-  const needsCorrection = account.nature === 'asset' && isNegative(account.bookBalanceMinor)
+  // 资产快照由后端保证非负；旧的负账面余额不再作为“待校正”展示。
+  const needsCorrection = false
   if (account.nature === 'liability') {
-    const debtMinor = account.debtMinor == null ? '0' : String(account.debtMinor)
-    const hasDebt = debtMinor !== '0' && !isNegative(debtMinor)
+    const debtMinor = account.debtMinor == null ? null : String(account.debtMinor)
+    const debtUnknown = debtMinor == null
+    const hasDebt = debtUnknown ? false : debtMinor !== '0' && !isNegative(debtMinor)
     return Object.assign({}, account, {
       typeLabel: TYPE_LABELS[account.type] || '账户',
       iconPath: TYPE_ICONS[account.type] || TYPE_ICONS.other_asset,
-      balanceText: money.formatMinor(debtMinor),
+      balanceText: debtUnknown ? '待补充' : money.formatMinor(debtMinor),
       statementDayText: account.statementDay == null ? '未设置' : '每月 ' + account.statementDay + ' 日',
       repaymentDayText: account.repaymentDay == null ? '未设置' : '每月 ' + account.repaymentDay + ' 日',
       creditLimitText: account.creditLimitMinor == null ? '未设置' : money.formatMinor(account.creditLimitMinor),
@@ -68,13 +70,13 @@ function decorateAccount(account) {
       statementCycleText: account.statementCycle == null ? '未设置' : account.statementCycle,
       statementMonthText: statementMonthText(account),
       needsCorrection: false,
-      stateText: hasDebt ? '待还' : '已还清',
-      stateTone: hasDebt ? 'state-liability' : 'state-positive',
-      amountTone: hasDebt ? 'amount-liability' : '',
+      stateText: debtUnknown ? '待补充' : hasDebt ? '待还' : '已还清',
+      stateTone: debtUnknown ? 'state-warning' : hasDebt ? 'state-liability' : 'state-positive',
+      amountTone: debtUnknown ? 'amount-warning' : hasDebt ? 'amount-liability' : '',
       balanceLabel: '欠款',
       debtMinor: debtMinor,
-      debtUnknown: false,
-      needsInstallmentPlan: Boolean(account.needsInstallmentPlan) && hasDebt
+      debtUnknown: debtUnknown,
+      needsInstallmentPlan: Boolean(account.needsInstallmentPlan) && (debtUnknown || hasDebt)
     })
   }
   return Object.assign({}, account, {
@@ -101,8 +103,11 @@ function buildAccountsView(accounts, totals) {
   // 金额是整数分字符串，用 BigInt 比较避免溢出；相等时保持后端原顺序（稳定排序）。
   const byAmountDesc = function (field) {
     return function (a, b) {
-      const av = BigInt(a[field] == null ? '0' : a[field])
-      const bv = BigInt(b[field] == null ? '0' : b[field])
+      const aRaw = a[field] == null ? null : a[field]
+      const bRaw = b[field] == null ? null : b[field]
+      if (aRaw == null || bRaw == null) return aRaw == null ? (bRaw == null ? 0 : 1) : -1
+      const av = BigInt(aRaw)
+      const bv = BigInt(bRaw)
       if (av === bv) return 0
       return av > bv ? -1 : 1
     }
@@ -123,7 +128,9 @@ function buildAccountsView(accounts, totals) {
       netWorthTone: sum.netWorthTone,
       assetsText: sum.assetsText,
       liabilitiesText: sum.liabilitiesText,
-      liabilitiesInterestText: sum.totalInterestText
+      liabilitiesInterestText: sum.totalInterestText,
+      pendingNoteText: sum.pendingNoteText,
+      netWorthComplete: sum.netWorthComplete
     }
   }
 }
