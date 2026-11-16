@@ -24,7 +24,7 @@
   <ui-state wx:if="{{loading && !hasLoaded}}" description="正在读取贷款…" />
   <empty-cat wx:if="{{hasLoaded && !items.length}}" hide-art title="还没有贷款资料" description="{{scoped ? '此账户尚未添加贷款资料。普通欠款可直接按账户记账，需要分期计划时再添加。' : '从负债账户添加贷款，也可在这里选择账户后建立分期计划。'}}" />
   <view class="loan-list">
-    <view wx:for="{{items}}" wx:key="loanId" class="loan-row" data-id="{{item.loanId}}" bindtap="openLoan" aria-role="button" aria-label="查看{{item.name}}">
+    <view wx:for="{{items}}" wx:key="loanId" class="loan-row {{enterOn ? 'row-enter' : ''}}" style="--i:{{index < 10 ? index : 10}}" data-id="{{item.loanId}}" bindtap="openLoan" aria-role="button" aria-label="查看{{item.name}}">
       <view class="loan-row-top"><text class="loan-name">{{item.name}}</text><text class="loan-state">{{item.statusText}}</text></view>
       <text class="loan-note">{{item.kindText}} · {{item.accountName}}</text>
       <text class="loan-principal money-number">{{item.principalText}}</text>

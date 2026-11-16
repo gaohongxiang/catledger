@@ -171,7 +171,7 @@ function createLoanPaymentPage(dependencies) {
     } catch (error) { if (current()) this.setData({ errorMessage: error.message, hasPending: Boolean(pending.pending()) }) }
     finally { if (current()) this.setData({ saving: false }) }
     if (current() && this.data.savedMessage) {
-      if (returnToPeriod) { wx.showToast({ title: '已记本期还款', icon: 'success' }); wx.navigateBack(); return }
+      if (returnToPeriod) { wx.showToast({ title: '已记本期还款', icon: 'success' }); require('../../../../shell/router').back(); return }
       return this.load()
     }
   },

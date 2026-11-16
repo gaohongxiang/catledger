@@ -69,6 +69,7 @@
     <text wx:if="{{preview.truncated}}" class="ld-note form-hint">此处展示前 {{preview.rows.length}} 期，保存后可查看全部期次。</text><text class="ld-note form-hint">{{preview.summaryText}}</text>
   </view>
   <text wx:if="{{hasPending}}" class="ld-note form-hint">上次保存结果待核实，再次保存将恢复原请求。</text>
-  <button class="primary-button ld-action" bindtap="save" disabled="{{loading || saving || previewLoading || (!sourceReady && !hasPending)}}" loading="{{saving || previewLoading}}">{{hasPending ? '重试上次保存' : loan ? (structureDirty ? (preview ? '保存修改（重算期次）' : '核对重算结果') : '保存修改') : preview ? '保存贷款和还款计划' : '核对还款计划'}}</button>
+  <text wx:if="{{!loading && !formStatus.ready}}" class="ld-note form-hint form-required-hint">{{formStatus.hint}}</text>
+  <button class="primary-button ld-action" bindtap="save" disabled="{{loading || saving || previewLoading || (!formStatus.ready && !hasPending)}}" loading="{{saving || previewLoading}}">{{hasPending ? '重试上次保存' : loan ? (structureDirty ? (preview ? '保存修改（重算期次）' : '核对重算结果') : '保存修改') : preview ? '保存贷款和还款计划' : '核对还款计划'}}</button>
   <button class="ld-link" bindtap="cancel" disabled="{{saving}}">取消</button><login-sheet id="page-login-sheet" />
 </view>

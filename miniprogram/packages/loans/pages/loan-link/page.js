@@ -57,11 +57,14 @@ function createLoanLinkPage(dependencies) {
     if (!loan) return
     if((this.data.context.state==='allocatable'||this.data.context.retained)&&loan.canLink){require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-payment/index?loanId='+encodeURIComponent(loan.loanId)+'&sourceTransactionId='+encodeURIComponent(this._transactionId));return}
     const target = loan.canLink ? 'repayment-entry' : 'loan-detail'
-    wx.navigateTo({ url: '/packages/loans/pages/' + target + '/index?loanId=' + encodeURIComponent(loan.loanId) + (loan.canLink ? '&paymentId=' + encodeURIComponent(this.data.context.payment.paymentId) : '&sourceTransactionId=' + encodeURIComponent(this._transactionId)) })
+    const params = { loanId: loan.loanId }
+    if (loan.canLink) params.paymentId = this.data.context.payment.paymentId
+    else params.sourceTransactionId = this._transactionId
+    require('../../../../shell/router').openSubpage(target, params)
   },
   createLoan() {
     if (this.data.loading || this.data.errorMessage || !this.data.context || this.data.context.state !== 'candidate' || this.data.context.targetAccount.inactive) return
-    require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceTransactionId=' + encodeURIComponent(this._transactionId) + '&accountId=' + encodeURIComponent(this.data.context.targetAccount.accountId) + '&baselineDate=' + encodeURIComponent(this.data.context.transaction.occurredLocalAt.slice(0,10)))
+    require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceTransactionId=' + encodeURIComponent(this._transactionId) + '&accountId=' + encodeURIComponent(this.data.context.targetAccount.accountId) + '&baselineDate=' + encodeURIComponent(this.data.context.transaction.occurredLocalAt.slice(0,10)), { rebuild: true })
   },
   managePending() { if (this.data.context && this.data.context.payment) require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/repayment-entry/index?paymentId=' + encodeURIComponent(this.data.context.payment.paymentId)) },
   openPayment() { if (this.data.context && this.data.context.linked) require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-payment/index?paymentId=' + encodeURIComponent(this.data.context.payment.paymentId)) }

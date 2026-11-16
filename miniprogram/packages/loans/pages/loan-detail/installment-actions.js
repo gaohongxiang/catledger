@@ -37,7 +37,7 @@ module.exports = {
       if (!current()) return
       this.setData({ periodOpen: false, progressOpen: false, hasPending: false, savedMessage: '' })
       wx.showToast({ title: outcome.action === 'loans.archiveInstallment' && outcome.result.archived ? '已删除' : '已更新', icon: 'success', duration: 1500 })
-      if (outcome.action === 'loans.archiveInstallment' && outcome.result.archived) { wx.navigateBack(); return }
+      if (outcome.action === 'loans.archiveInstallment' && outcome.result.archived) { require('../../../../shell/router').back(); return }
       this._detailReady = false; this._detailForce = true; this._forceLoanRead = true
       await this.load()
       return true
@@ -74,7 +74,7 @@ module.exports = {
   },
   openInstallmentSource(event) {
     const source = (this.data.periodSources || []).find(item => item.itemId === event.currentTarget.dataset.id)
-    if (source && source.updateId && source.eventId) wx.navigateTo({ url: '/packages/finance/pages/import-workbench/index?updateId=' + encodeURIComponent(source.updateId) + '&evidenceEventId=' + encodeURIComponent(source.eventId) })
+    if (source && source.updateId && source.eventId) require('../../../../shell/router').openSubpageUrl('/packages/finance/pages/import-workbench/index?updateId=' + encodeURIComponent(source.updateId) + '&evidenceEventId=' + encodeURIComponent(source.eventId))
   },
   async removeInstallmentSource(event) {
     const source = (this.data.periodSources || []).find(item => item.itemId === event.currentTarget.dataset.id), selected = this._selectedInstallment

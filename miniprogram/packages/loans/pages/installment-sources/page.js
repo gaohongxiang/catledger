@@ -26,7 +26,7 @@ function createInstallmentSourcesPage(dependencies) {
     }catch(error){if(current())this.setData({errorMessage:error.message})}
     finally{if(current())this.setData({loading:false})}
   },
-  create(event){const item=this.data.items.find(i=>i.itemId===event.currentTarget.dataset.id);if(item)require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceItemId='+encodeURIComponent(item.itemId))},
+  create(event){const item=this.data.items.find(i=>i.itemId===event.currentTarget.dataset.id);if(item)require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index?sourceItemId='+encodeURIComponent(item.itemId), { rebuild: true })},
   async choose(event){
     const item=this.data.items.find(i=>i.itemId===event.currentTarget.dataset.id)
     if(!item||this.data.loading||this.data.saving)return
@@ -55,11 +55,11 @@ function createInstallmentSourcesPage(dependencies) {
     const current=session.capture(this);this.setData({saving:true,errorMessage:''})
     try{
       const outcome=await pending.send('api','loans.linkInstallmentSource',{loanId:loan.loanId,version:loan.version,itemId:item.itemId},{exact:true})
-      if(current())wx.redirectTo({url:'/packages/loans/pages/loan-detail/index?loanId='+encodeURIComponent(outcome.result.loanId)})
+      if(current())require('../../../../shell/router').openSubpage('loan-detail',{loanId:outcome.result.loanId},{replace:true})
     }catch(error){if(current())this.setData({errorMessage:error.message})}
     finally{if(current())this.setData({saving:false})}
   },
-  openSource(event){const item=this.data.items.find(i=>i.itemId===event.currentTarget.dataset.id);if(item&&item.updateId)wx.navigateTo({url:'/packages/finance/pages/import-workbench/index?updateId='+encodeURIComponent(item.updateId)+'&evidenceEventId='+encodeURIComponent(item.eventId)})}
+  openSource(event){const item=this.data.items.find(i=>i.itemId===event.currentTarget.dataset.id);if(item&&item.updateId)require('../../../../shell/router').openSubpageUrl('/packages/finance/pages/import-workbench/index?updateId='+encodeURIComponent(item.updateId)+'&evidenceEventId='+encodeURIComponent(item.eventId))}
 }
 }
 

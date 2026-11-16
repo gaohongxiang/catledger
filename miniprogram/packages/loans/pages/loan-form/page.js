@@ -15,7 +15,7 @@ function scheduleErrors(page,error){
   return { fieldErrors: highlight, errorFields: [...new Set(keys)] }
 }
 const model=require('./model')
-const businessInitialData = {baselineMode:0,baselineModes:['常规分期（按账单/合同）','新现金借款，到账前本金为 0'], sourceNote:'',accountLocked:false,loading:false,saving:false,errorMessage:'',savedMessage:'',hasPending:false,sourceReady:true,sourceLocked:false,loan:null,accounts:[],accountIndex:-1,name:'',principalYuan:'',
+const businessInitialData = {baselineMode:0,baselineModes:['常规分期（按账单/合同）','新现金借款，到账前本金为 0'], sourceNote:'',accountLocked:false,loading:false,saving:false,errorMessage:'',savedMessage:'',hasPending:false,sourceReady:true,sourceLocked:false,loan:null,accounts:[],accountIndex:-1,name:'',principalYuan:'',formStatus:{ready:false,missing:[],hint:''},
     schedule:Object.assign(scheduleForm.blank(),{measurementIndex:1}),paidTerms:'0',showFirstPaymentDate:false,typeIndex:0,customRecordType:'',
     typeOptions:model.TYPE_OPTIONS,discountOptions:model.DISCOUNT_OPTIONS,methods:scheduleForm.METHOD_OPTIONS,quotes:scheduleForm.QUOTE_OPTIONS,roundings:scheduleForm.ROUNDING_OPTIONS,
     discountIndex:0,discountValue:'',feeIndex:0,feeOptions:['一次性费用','每期费用'],advancedOpen:false,previewLoading:false,preview:null,remainingText:'',confirmed:false,structureDirty:false,fieldErrors:{},errorFields:[] }
@@ -24,6 +24,17 @@ function createLoanFormPage(dependencies) {
   return {
   data:businessInitialData,
   onLoad(query){this._query=query || {};const sourceDriven=!!(this._query.sourceTransactionId || this._query.sourceItemId);this._sourceDriven=sourceDriven;
+    // 面板常驻：仅当"进入参数"变化（编辑不同贷款 / 新建↔编辑 / 换来源）时才把表单重置到初值，
+    // 否则会保留上一笔贷款的数据（表现为点新建贷款却停在"编辑贷款"并带着旧数据）。
+    const enterKey=[this._query.loanId||'',this._query.accountId||'',this._query.sourceTransactionId||'',this._query.sourceItemId||'',this._query.chargeContractId||''].join('|');
+    if(this._enterKey!==enterKey){
+      this._enterKey=enterKey;
+      this._initialized=false;
+      this._loadedBase=null;
+      this._preview=null;
+      this._previewToken={};
+      this.setData(Object.assign(JSON.parse(JSON.stringify(businessInitialData)),{showFirstPaymentDate:true}));
+    }
     // 首期还款日在所有场景都显示、可改：有账单来源时按第N期日期反推做初值，编辑时用已存值，用户可随时调整。
     this.setData({accountLocked:!!this._query.accountId && !this._query.loanId,sourceReady:(!this._query.accountId && !this._query.sourceTransactionId) || !!this._query.loanId,sourceLocked:sourceDriven,showFirstPaymentDate:true})},
   onShow(){return login.run(this,()=>this.load())},
@@ -88,13 +99,16 @@ function createLoanFormPage(dependencies) {
         this._loadedBase = this._structureKey()
       }
       this._initialized=true
+      this.setData({formStatus:model.formStatus(this.data)})
     }catch(error){if(current())this.setData({errorMessage:error.message || '贷款资料暂未读取'})}
     finally{if(current())this.setData({loading:false})}
   },
-  invalidate(){this._preview=null;this._previewToken={};this.setData({preview:null,confirmed:false,previewLoading:false,errorMessage:'',fieldErrors:{},errorFields:[],structureDirty:this.structureDirty()})},
+  invalidate(){this._preview=null;this._previewToken={};this.setData({preview:null,confirmed:false,previewLoading:false,errorMessage:'',fieldErrors:{},errorFields:[],structureDirty:this.structureDirty(),formStatus:model.formStatus(this.data)})},
   input(event){const field=event.currentTarget.dataset.field;if(!['name','principalYuan','paidTerms','customRecordType','discountValue'].includes(field))return;
     // 编辑已有计划：名称/类型随时可改；本金、已还期数、优惠等会触发期次重算（保存时走 rebuildPlan 预览确认）。
-    this.setData({[field]:event.detail.value});if(!['name','customRecordType'].includes(field))this.invalidate()},
+    // 名称/类型改动不必清预览（不影响期次），但必须刷新必填状态；其余字段清预览并刷新。
+    this.setData({[field]:event.detail.value});
+    if(['name','customRecordType'].includes(field))this.setData({formStatus:model.formStatus(this.data)});else this.invalidate()},
   scheduleInput(event){const field=event.currentTarget.dataset.field;if(!['terms','ratePercent','repaymentYuan','optionalDailyRate','firstPaymentDate','feeUpfrontYuan','feePerTermYuan'].includes(field))return;let schedule=Object.assign({},this.data.schedule,{[field]:event.detail.value});if(field==='firstPaymentDate'&&schedule.interestStartDate)schedule=scheduleForm.syncFirstPeriod(schedule,'date');this.setData({schedule});this.invalidate()},
   // 起息日选择：写入后按首还日反算首期天数，两个字段联动不矛盾。
   scheduleDateInput(event){const next=scheduleForm.syncFirstPeriod(Object.assign({},this.data.schedule,{interestStartDate:event.detail.value,firstPaymentDate:this.data.schedule.firstPaymentDate}),'date');this.setData({schedule:next});this.invalidate()},
@@ -111,8 +125,8 @@ function createLoanFormPage(dependencies) {
   selectFee(event){const feeIndex=Number(event.detail.value),old=this.data.feeIndex===0?'feeUpfrontYuan':'feePerTermYuan',next=feeIndex===0?'feeUpfrontYuan':'feePerTermYuan';this.setData({feeIndex,['schedule.'+old]:'',['schedule.'+next]:this.data.schedule[old]});this.invalidate()},
   toggleAdvanced(){this.setData({advancedOpen:!this.data.advancedOpen})},
   confirm(event){this.setData({confirmed:event.detail.value.includes('confirmed')})},
-  openAccounts(){wx.navigateTo({url:'/pages/accounts/index'})},
-  cancel(){if(!this.data.saving)wx.navigateBack()},
+  openAccounts(){require('../../../../shell/router').openTab('accounts')},
+  cancel(){if(!this.data.saving)require('../../../../shell/router').back()},
   async preview(){
     if(this.data.loading||this.data.saving||this.data.previewLoading||!this.data.sourceReady||(this._query.loanId&&!this.data.loan))return
     const current=session.capture(this),token=this._previewToken={}
@@ -128,7 +142,10 @@ function createLoanFormPage(dependencies) {
   },
   accept(outcome){
     this.setData({hasPending:false,savedMessage:outcome.recovered?'上次保存已确认成功':'分期记录已保存'})
-    if(/^loans\.(create|update|rebuildPlan)$/.test(outcome.action))wx.redirectTo({url:'/packages/loans/pages/loan-detail/index?loanId='+encodeURIComponent(outcome.result.loanId)+(this._query.sourceTransactionId?'&sourceTransactionId='+encodeURIComponent(this._query.sourceTransactionId):'')})
+    // 保存成功后进入该贷款的详情面板，并以其"替换"当前表单（表单不再作为返回目标，返回直接回表单来源）。
+    if(/^loans\.(create|update|rebuildPlan)$/.test(outcome.action)){
+      require('../../../../shell/router').openSubpage('loan-detail',{loanId:outcome.result.loanId,...(this._query.sourceTransactionId?{sourceTransactionId:this._query.sourceTransactionId}:{})},{replace:true, rebuild:true})
+    }
   },
   // 结构键：决定期次「地基」的字段组合。编辑时与载入快照比较判断是否需重算。
   _structureKey(){

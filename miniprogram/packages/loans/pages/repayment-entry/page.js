@@ -117,8 +117,9 @@ function createRepaymentEntryPage(dependencies) {
     const selected = this.data.loans[this.data.loanIndex]
     const debt=this.data.debts[this.data.debtIndex]
     const occurred=(this.data.payment || this.data.event || {}).occurredLocalAt || this.data.date
-    wx.navigateTo({ url:selected ? '/packages/loans/pages/loan-detail/index?loanId=' + encodeURIComponent(selected.loanId) : '/packages/loans/pages/loan-form/index' +
-      (debt ? '?accountId='+encodeURIComponent(debt.accountId)+(occurred?'&baselineDate='+encodeURIComponent(occurred.slice(0,10)):'') : '') })
+    const router=require('../../../../shell/router')
+    if(selected) router.openSubpage('loan-detail',{loanId:selected.loanId})
+    else { const p={}; if(debt){p.accountId=debt.accountId; if(occurred)p.baselineDate=occurred.slice(0,10)} router.openSubpage('loan-form',p) }
   },
   async submit(action, data, service) {
     if (this.data.saving) return
@@ -128,7 +129,7 @@ function createRepaymentEntryPage(dependencies) {
       if (!current()) return
       this.setData({ savedMessage:outcome.result.pending ? '已入账，可在贷款管理继续关联' : this.data.mode === 'import' ? '已保存，确认整批入账后生效' : '已完成' })
       if (this.data.mode === 'new') tabRouter.openTab('transactions')
-      else wx.navigateBack({ delta:1 })
+      else require('../../../../shell/router').back()
     } catch(error) { if (current()) this.setData({ errorMessage:error.message || '结果待确认，再次保存将恢复原请求' }) }
     finally { if (current()) this.setData({ saving:false }) }
   },

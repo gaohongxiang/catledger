@@ -40,12 +40,12 @@ module.exports={
       if(!current())return
       this.setData({savedMessage:'已删除'})
       wx.showToast({title:'已删除',icon:'success'})
-      wx.navigateBack()
+      require('../../../../shell/router').back()
     }catch(error){if(current())this.setData({savedMessage:'已删除，列表待刷新',errorMessage:''})}
   },
   openDeleteBlocker(event){
     if(!session.isCurrent(this)||this.data.saving)return
     const blocker=this.data.deleteBlockers[Number(event.currentTarget.dataset.index)]
-    if(blocker)wx.navigateTo({url:blocker.entry.url})
+    if(blocker)require('../../../../shell/router').openSubpageUrl(blocker.entry.url)
   }
 }

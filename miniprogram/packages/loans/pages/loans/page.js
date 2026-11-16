@@ -40,7 +40,14 @@ function createLoansPage(dependencies) {
       if (this._accountId && result.items.some(item => item.accountId !== this._accountId)) throw new Error('贷款所属账户不一致，请重试')
       this._retainedCursor=null;this._retainedPrevious=[];this._retainedQuery=null
       this.setData({retainedCharges:retainedView(retained.items),retainedTotal:retained.total,retainedNextCursor:retained.nextCursor,retainedCanPrevious:false,retainedLoading:false,retainedError:'',pendingInstallmentCount: sources.items.length, pendingRepaymentCount: Number(result.pendingRepaymentCount || 0), items: result.items.map(present), nextCursor: result.nextCursor, hasLoaded: true, canPrevious: Boolean(this._previous && this._previous.length) })
-    })().catch(error => { if (current()) this.setData({ errorMessage: error.message || '贷款暂未加载，请重试' }) })
+    })().catch(error => {
+      if (!current()) return
+      // 瞬时服务不可用（连不上数据库）不该在已有数据时弹红条整页清空：那是环境性抖动，不是账本坏了。
+      // 保留上次列表照常显示，只在无数据时才给出柔化提示，避免用户误以为贷款数据丢失。
+      const transient = error && (error.code === 'SERVICE_TEMPORARY_UNAVAILABLE' || error.code === 'INTERNAL_ERROR' || error.code === 'CLOUD_TEMPORARY_UNAVAILABLE')
+      if (transient && this.data.hasLoaded) { this.setData({ errorMessage: '' }); return }
+      this.setData({ errorMessage: error.message || '贷款暂未加载，请重试' })
+    })
       .finally(() => { if (current()) { this._load = null; this.setData({ loading: false }) } })
     return this._load
   },
@@ -65,7 +72,7 @@ function createLoansPage(dependencies) {
   openInstallmentSources() { require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/installment-sources/index' + (this._accountId ? '?accountId=' + encodeURIComponent(this._accountId) : '') ) },
   createLoan() {
     if (this.data.loading || (this._accountId && (!this.data.scopeAccount || this.data.scopeAccount.archived))) return
-    return loginGuard.run(this, () => require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index' + (this._accountId ? '?accountId=' + encodeURIComponent(this._accountId) : '') ))
+    return loginGuard.run(this, () => require('../../../../shell/router').openSubpageUrl('/packages/loans/pages/loan-form/index' + (this._accountId ? '?accountId=' + encodeURIComponent(this._accountId) : ''), { rebuild: true }))
   }
 }
 }

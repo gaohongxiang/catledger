@@ -148,6 +148,6 @@ const methods={
  async confirmChargeChange(){const impact=this.data.chargeImpact;if(!impact||!impact.canChange||this.data.saving)return;const current=session.capture(this);if(!await confirm({title:'确认这笔费用变化',content:'账本费用净变化 '+impact.deltaText+' 元。'+(this._chargeChange.operation==='distinct'?'另有待导入收费 '+impact.additionalText+' 元。':'')+'本金与银行卡付款不会自动改变。',confirmText:'确认处理'})||!current())return
   const saved=await this.installmentWrite('loans.changeCharge',{...this._chargeChange,confirmed:true,previewToken:impact.previewToken});if(saved&&current()){this.setData({chargeEdit:null,chargeImpact:null});return this.returnToChargePeriod()}
  },
- openChargeIssueSource(){const item=this.data.chargeEdit;if(item&&item.updateId)wx.navigateTo({url:'/packages/finance/pages/import-workbench/index?updateId='+encodeURIComponent(item.updateId)+'&evidenceEventId='+encodeURIComponent(item.eventId)})}
+ openChargeIssueSource(){const item=this.data.chargeEdit;if(item&&item.updateId)require('../../../../shell/router').openSubpageUrl('/packages/finance/pages/import-workbench/index?updateId='+encodeURIComponent(item.updateId)+'&evidenceEventId='+encodeURIComponent(item.eventId))}
 }
 module.exports={initial,methods,rowView}

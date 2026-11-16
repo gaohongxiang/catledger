@@ -66,3 +66,6 @@
 /* 后端结构化报错的字段高亮：点名的红框，替代"请检查填写内容"的笼统提示。 */
 .loan-form .ld-field-error { border: 1rpx solid var(--theme-danger, #a95132); border-radius: var(--layout-radius-medium, 18rpx); box-shadow: 0 0 0 2rpx var(--theme-danger-soft, rgba(169,81,50,.18)); }
 .loan-form .ld-field-error .ld-cell-input, .loan-form .ld-field-error input { color: var(--theme-danger, #a95132); }
+
+/* 必填未齐时的提示：明确告诉用户还差哪些，避免按钮灰而不知原因。 */
+.form-required-hint { display: block; text-align: center; margin: 8rpx 0 4rpx; color: var(--theme-danger, #a95132); }

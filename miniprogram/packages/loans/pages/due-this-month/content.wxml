@@ -17,7 +17,7 @@
       <text class="due-summary-count">共 {{periodCount}} 期</text>
     </view>
     <view class="due-list">
-      <view wx:for="{{items}}" wx:key="loanId + '-' + periodNumber" class="due-row" data-id="{{item.loanId}}" bindtap="openLoan" hover-class="due-row-active" aria-role="button" aria-label="查看 {{item.loanName}} 第{{item.periodNumber}}期">
+      <view wx:for="{{items}}" wx:key="loanId + '-' + periodNumber" class="due-row {{enterOn ? 'row-enter' : ''}}" style="--i:{{index < 10 ? index : 10}}" data-id="{{item.loanId}}" bindtap="openLoan" hover-class="due-row-active" aria-role="button" aria-label="查看 {{item.loanName}} 第{{item.periodNumber}}期">
         <view class="due-row-main">
           <text class="due-row-name">{{item.loanName}}</text>
           <text class="due-row-meta">第 {{item.periodNumber}} 期 · {{item.dueDateText}}{{item.accountName ? ' · ' + item.accountName : ''}}</text>
