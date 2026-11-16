@@ -2,7 +2,7 @@
 //
 // 重要：本文件由 catledger-import/src 手写，cloudfunctions/catledger-api/src 与
 // miniprogram 的纯规则副本由脚本同步；业务代码不要在本地再维护 type/nature 映射。
-// R1 阶段只允许旧类型创建；loan/borrow 已在登记表中预留，待 R2 迁移后再加入 CREATABLE_TYPES。
+// R1 只允许旧类型创建；R2 起把 loan/borrow 纳入创建白名单。
 
 const LEGACY_TYPE_TO_NATURE = Object.freeze({
   cash: 'asset',
@@ -20,9 +20,9 @@ const TARGET_TYPE_TO_NATURE = Object.freeze({
 })
 
 const LEGACY_TYPES = Object.freeze(Object.keys(LEGACY_TYPE_TO_NATURE))
-// R1 的创建白名单保持旧类型；R2 才把 loan/borrow 放入 CREATABLE_TYPES。
-const CREATABLE_TYPES = LEGACY_TYPES
 const ALL_TYPES = Object.freeze(Object.keys(TARGET_TYPE_TO_NATURE))
+// R2：loan/borrow 进入可创建白名单；旧 other_liability 仍保留读取兼容。
+const CREATABLE_TYPES = ALL_TYPES
 
 const ASSET_TYPES = Object.freeze(['cash', 'bank', 'wallet', 'other_asset'])
 const LEGACY_LIABILITY_TYPES = Object.freeze(['credit', 'other_liability'])

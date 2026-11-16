@@ -41,7 +41,6 @@ function createUpfrontFeeService({getPool,selectLoan,now=Date.now}){
     fee={chargeId}
    }
    if(data.mode==='new'){
-    await require('./cash-balance-guard').assertCashBalanceChanges(c,uid,accounts,[{transaction}])
     const transactionId=randomUUID();await insertManualTransaction(c,uid,transactionId,{...transaction,creationProvenance:{kind:'loan',loanIds:[loan.loanId]}})
     transaction={...transaction,transactionId,version:1}
    }

@@ -7,8 +7,8 @@ const draftPolicy = require('../cloudfunctions/catledger-import/src/account-draf
 
 const account = (type, nature) => ({ type, nature })
 
-test('account type registry keeps legacy creation types and reserves target types', () => {
-  assert.deepEqual([...registry.CREATABLE_TYPES], ['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability'])
+test('account type registry exposes target creation types and legacy compatibility', () => {
+  assert.deepEqual([...registry.CREATABLE_TYPES], ['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability', 'loan', 'borrow'])
   assert.equal(registry.natureOf('loan'), 'liability')
   assert.equal(registry.natureOf('borrow'), 'liability')
   assert.equal(registry.natureOf('unknown'), null)
@@ -54,10 +54,9 @@ test('installment capability includes credit and loan, excludes borrow', () => {
 })
 
 
-test('R1 keeps account creation and draft validation on the legacy six types', () => {
-  assert.deepEqual([...typePolicy.TYPES], ['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability'])
-  assert.equal(draftPolicy.NATURES.loan, undefined)
-  assert.equal(draftPolicy.NATURES.borrow, undefined)
-  assert.equal(draftPolicy.validate({ type: 'credit', name: '测试卡', currency: 'CNY' }).nature, 'liability')
-  assert.throws(() => draftPolicy.validate({ type: 'loan', name: '测试贷款', currency: 'CNY' }), /VALIDATION_ERROR/)
+test('R2 creation types include loan and borrow; drafts map them to liability', () => {
+  assert.deepEqual([...typePolicy.TYPES], ['cash', 'bank', 'wallet', 'credit', 'other_asset', 'other_liability', 'loan', 'borrow'])
+  assert.equal(draftPolicy.NATURES.loan, 'liability')
+  assert.equal(draftPolicy.NATURES.borrow, 'liability')
+  assert.equal(draftPolicy.validate({ type: 'loan', name: '测试贷款', currency: 'CNY' }).nature, 'liability')
 })

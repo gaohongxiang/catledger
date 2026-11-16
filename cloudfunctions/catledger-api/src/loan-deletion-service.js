@@ -4,7 +4,6 @@ const { ledgerError } = require('./ledger-errors')
 const { prepare } = require('./loan-deletion-scope')
 const { deactivatePayment, deleteTransactions } = require('./loan-payment-maintenance')
 const { lockAccounts } = require('./transaction-command-service')
-const { assertCashBalanceChanges } = require('./cash-balance-guard')
 const { sourceEvent, writeSourceEvent } = require('./loan-source')
 const store = require('./loan-charge-store')
 
@@ -26,7 +25,6 @@ function createLoanDeletionService({getPool,selectLoan}) {
         for(const a of p.coverage)retainedSettlement.set(a.chargeId,(retainedSettlement.get(a.chargeId)||0n)+BigInt(a.amountMinor)-BigInt(a.historicalReplacedMinor))
       }
       const accounts=await lockAccounts(c,uid,revoked.flatMap(t=>[t.sourceAccountId,t.destinationAccountId]),{allowArchived:true})
-      await assertCashBalanceChanges(c,uid,accounts,revoked.map(transaction=>({transaction,multiplier:-1n})))
       await require('./loan-deletion-review').record(c,uid,loan,contract,scope.reviews)
       // 清除的是当前占用；从不调用会恢复旧错误原账的 reversePayment。
       for(const p of payments){

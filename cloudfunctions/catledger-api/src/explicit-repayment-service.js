@@ -3,7 +3,6 @@ const { ledgerError } = require('./ledger-errors')
 const { executeIdempotentMutation } = require('./ledger-transaction')
 const { buildManualTransaction, parseVersion } = require('./transaction-domain')
 const { lockAccounts, insertManualTransaction } = require('./transaction-command-service')
-const { assertCashBalanceChanges } = require('./cash-balance-guard')
 const { selectPayment } = require('./loan-payment-repository')
 const { inspectPayment, deactivatePayment } = require('./loan-payment-maintenance')
 const booking = require('./repayment-booking').createRepaymentBooking(ledgerError)
@@ -16,7 +15,6 @@ function createExplicitRepaymentService({ getPool }) {
         timezoneOffsetMinutes:data.timezoneOffsetMinutes,note:data.note || '借款还款' }),...(d.chargeId?{chargeId:d.chargeId}:{})}))
       const accounts = await lockAccounts(connection, uid, [input.assetAccountId,input.liabilityAccountId])
       await booking.validateRelations(connection, uid, input)
-      await assertCashBalanceChanges(connection, uid, accounts, drafts.map(transaction => ({ transaction })))
       const transactions = []
       for (const draft of drafts) {
         const transactionId = randomUUID()

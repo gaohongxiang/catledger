@@ -150,7 +150,6 @@ async function prepareCorrection(connection, uid, update, event, transactions, f
   }
   if (drafts.length && !allocationAccountsValid(next, eventAllocation(next), new Map(state.accounts.map((row) => [row.accountId, row])))) throw importError('VALIDATION_ERROR')
   if (created.length === 1 && drafts.length === 1) await validateCorrectionRelations(connection, uid, created[0], drafts[0], drafts[0].amountMinor, next.utcAt, forUpdate)
-  if (state.deficits.length) impact.conflicts.push('INSUFFICIENT_CASH_BALANCE')
   if (update.status !== 'posted') impact.conflicts.push('UPDATE_STATE_CHANGED')
   impact.canCorrect = impact.conflicts.length === 0
   return { next, drafts, created, impact: { ...impact, updateVersion: Number(update.version), accountImpacts: state.impacts,
@@ -191,7 +190,6 @@ async function prepareUndo(connection, uid, update, forUpdate = false) {
   if (removed && !conflicts.includes('TRANSACTION_SET_CHANGED')) conflicts.push('TRANSACTION_SET_CHANGED')
   if (dependents.length) conflicts.push('EXTERNAL_REFUND_DEPENDENCY')
   if (!effects.verified) conflicts.push('LEGACY_SIDE_EFFECTS_UNVERIFIED')
-  if (state.deficits.length) conflicts.push('INSUFFICIENT_CASH_BALANCE')
   return { ids, effects, impact: {
     update: { updateId, status: update.status, version: Number(update.version) },
     createdTransactionCount: created.length,

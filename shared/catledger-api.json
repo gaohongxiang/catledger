@@ -80,7 +80,10 @@
         "occurredLocalAt",
         "timezoneOffsetMinutes"
       ],
-      "returns": "account"
+      "returns": "account",
+      "rules": [
+        "correctBalance 只用于资产账户：写入 snapshot_balance_minor 并刷新 snapshot_asof_at，不生成 balance_adjustment；负债账户请使用对应类型的更新入口。"
+      ]
     },
     "accounts.create": {
       "kind": "idempotent-mutation",
@@ -94,7 +97,10 @@
         "timezoneOffsetMinutes",
         "statementDay?",
         "repaymentDay?",
-        "creditLimitMinor?"
+        "creditLimitMinor?",
+        "availableLimitMinor? (credit)",
+        "manualDebtMinor? (borrow)",
+        "snapshotBalanceMinor? (asset)"
       ],
       "returns": "account"
     },
@@ -112,8 +118,8 @@
       "kind": "read",
       "data": [],
       "returns": [
-        "accounts (each with nullable statementDay, repaymentDay, creditLimitMinor)",
-        "totals={assetsMinor,liabilitiesMinor,netWorthMinor}（仅未归档账户）",
+        "accounts (each with nullable statementDay, repaymentDay, creditLimitMinor, availableLimitMinor, manualDebtMinor, snapshotBalanceMinor, snapshotAsofAt, snapshotSource, statementAsofAt)",
+        "totals={assetsMinor,liabilitiesMinor,netWorthMinor,liabilitiesInterestMinor,pendingDebtCount,pendingAssetCount,netWorthComplete}（仅未归档账户；pending 时金额不是完整值）",
         "liabilitySettingsVersion=1"
       ]
     },
@@ -165,7 +171,10 @@
         "name?",
         "statementDay?",
         "repaymentDay?",
-        "creditLimitMinor?"
+        "creditLimitMinor?",
+        "availableLimitMinor? (credit)",
+        "manualDebtMinor? (borrow)",
+        "snapshotBalanceMinor? (asset)"
       ],
       "returns": "account"
     },

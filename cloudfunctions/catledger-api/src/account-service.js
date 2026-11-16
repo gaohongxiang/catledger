@@ -8,9 +8,9 @@ const { executeIdempotentMutation } = require('./ledger-transaction')
 const { parseLocalDateTime } = require('./local-time')
 const { minorUnitsToString, parseMinorUnits } = require('./money')
 const { accountTotals } = require('./net-worth')
-const { LEGACY_TYPE_TO_NATURE } = require('./account-type-registry')
+const { TARGET_TYPE_TO_NATURE } = require('./account-type-registry')
 
-const ACCOUNT_TYPES = LEGACY_TYPE_TO_NATURE
+const ACCOUNT_TYPES = TARGET_TYPE_TO_NATURE
 const MAX_BATCH_ACCOUNTS = 20
 
 function parseVersion(value) {
@@ -589,6 +589,39 @@ function zeroBalancePublicAccount(account) {
   }, account.nature === 'liability' ? { debtMinor: '0', needsInstallmentPlan: false } : undefined)
 }
 
+function applyOpeningBalance(account, data) {
+  const opening = parseMinorUnits(
+    data.openingDisplayBalanceMinor == null ? '0' : data.openingDisplayBalanceMinor,
+    { allowZero: true }
+  )
+  if (account.nature === 'asset') {
+    if (account.snapshotBalanceMinor == null) account.snapshotBalanceMinor = opening.toString()
+    account.snapshotAsofAt = new Date()
+    account.snapshotSource = 'user'
+    return
+  }
+  if (account.type === 'borrow') {
+    if (account.manualDebtMinor == null) account.manualDebtMinor = opening.toString()
+    return
+  }
+  if (account.type === 'credit') {
+    const limit = account.creditLimitMinor == null ? null : BigInt(minorUnitsToString(account.creditLimitMinor))
+    if (limit != null && account.availableLimitMinor == null) {
+      const available = limit - opening
+      account.availableLimitMinor = (available > 0n ? available : 0n).toString()
+    } else if (account.availableLimitMinor == null && opening !== 0n && account.statementDueMinor == null) {
+      // 无法反推额度时保留用户声明的当前欠款，走账单口径兜底。
+      account.statementDueMinor = opening.toString()
+    }
+    return
+  }
+  if (account.type === 'loan' && opening !== 0n) {
+    throw ledgerError('VALIDATION_ERROR')
+  }
+  // other_liability 为旧类型兼容：维持旧期初调整行为，避免旧客户端行为跳变。
+  account.legacyOpeningBalanceMinor = opening.toString()
+}
+
 function createAccountService({ getPool }) {
   async function list({ provider, subjectHash, read }) {
     return executeLedgerRead({
@@ -612,20 +645,16 @@ function createAccountService({ getPool }) {
       action: 'accounts.create',
       operation: async (connection, uid, data) => {
         const account = prepareNewAccount(data)
-        const openingDisplayBalance = parseMinorUnits(
-          data.openingDisplayBalanceMinor == null ? '0' : data.openingDisplayBalanceMinor,
-          { allowZero: true }
-        )
+        applyOpeningBalance(account, data)
         await insertAccounts(connection, uid, [account])
 
-        const targetBookBalance = account.nature === 'liability'
-          ? -openingDisplayBalance
-          : openingDisplayBalance
-        if (targetBookBalance !== 0n) {
+        // other_liability 旧类型过渡期保留原期初调整；资产/借款/信用卡已改为快照/声明口径。
+        if (account.legacyOpeningBalanceMinor && account.legacyOpeningBalanceMinor !== '0') {
+          const delta = -BigInt(account.legacyOpeningBalanceMinor)
           await insertBalanceAdjustment(connection, {
             uid,
             accountId: account.accountId,
-            delta: targetBookBalance,
+            delta,
             occurredLocalAt: data.occurredLocalAt,
             timezoneOffsetMinutes: data.timezoneOffsetMinutes
           })
@@ -635,7 +664,7 @@ function createAccountService({ getPool }) {
           ...account,
           version: 1,
           archivedAt: null,
-          bookBalance: targetBookBalance.toString()
+          bookBalance: '0'
         })
       }
     })
@@ -919,24 +948,19 @@ function createAccountService({ getPool }) {
         if (current.archivedAt != null) {
           throw ledgerError('ACCOUNT_INACTIVE')
         }
-
+        if (current.nature !== 'asset') throw ledgerError('VALIDATION_ERROR')
         const displayBalance = parseMinorUnits(data.displayBalanceMinor, { allowZero: true })
-        const targetBookBalance = current.nature === 'liability'
-          ? -displayBalance
-          : displayBalance
-        const currentBookBalance = await queryBookBalance(connection, uid, current.accountId)
-        const delta = targetBookBalance - currentBookBalance
-        await insertBalanceAdjustment(connection, {
-          uid,
-          accountId: current.accountId,
-          delta,
-          occurredLocalAt: data.occurredLocalAt,
-          timezoneOffsetMinutes: data.timezoneOffsetMinutes
-        })
-
+        await connection.execute(
+          `UPDATE catledger_accounts
+              SET snapshot_balance_minor = ?, snapshot_source = 'user',
+                  snapshot_asof_at = CURRENT_TIMESTAMP(3), version = version + 1
+            WHERE uid = ? AND account_id = ?`,
+          [displayBalance.toString(), uid, current.accountId]
+        )
+        const updated = await lockAccount(connection, uid, current.accountId)
         return accountToPublicWithDebt(connection, uid, {
-          ...current,
-          bookBalance: targetBookBalance.toString()
+          ...updated,
+          bookBalance: (await queryBookBalance(connection, uid, current.accountId)).toString()
         })
       }
     })

@@ -1,7 +1,6 @@
 const { randomUUID } = require('node:crypto')
 const { ledgerError } = require('./ledger-errors')
 const { lockAccounts,validateCategory,insertManualTransaction } = require('./transaction-command-service')
-const { assertCashBalanceChanges } = require('./cash-balance-guard')
 const { isAsset, canHoldInstallmentPlan, isCreditCard } = require('./account-capabilities')
 const { paymentInput,paymentDrafts } = require('./loan-payment-domain')
 const { lockLoanVersions,advanceLoans,assertPrincipalTimeline } = require('./loan-payment-repository')
@@ -83,7 +82,6 @@ async function writePayment(connection,uid,data,secret,selectLoan,{correct=false
     if(input.localDate<loan.baselineDate) throw ledgerError('VALIDATION_ERROR')
   }
   for(const id of new Set(drafts.map(d=>d.categoryId).filter(Boolean))) await validateCategory(connection,uid,id,'expense')
-  await assertCashBalanceChanges(connection,uid,accounts,changes)
   if(previous) await deactivatePayment(connection,uid,previous.payment.paymentId)
   await deleteTransactions(connection,uid,deleting)
   const paymentId=randomUUID()

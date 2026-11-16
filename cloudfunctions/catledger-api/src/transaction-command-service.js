@@ -5,7 +5,6 @@ const { randomUUID } = require('node:crypto')
 const { ledgerError } = require('./ledger-errors')
 const { executeIdempotentMutation } = require('./ledger-transaction')
 const { minorUnitsToString } = require('./money')
-const { assertCashBalanceChanges } = require('./cash-balance-guard')
 const {
   MANUAL_TYPES,
   buildManualTransaction,
@@ -270,7 +269,6 @@ function createTransactionCommandService({ getPool }) {
         const transaction = buildManualTransaction(data)
         const original = await prepareRefund(connection, uid, transaction)
         const accounts = await validateTransactionRelations(connection, uid, transaction)
-        await assertCashBalanceChanges(connection, uid, accounts, [{ transaction }])
         const transactionId = randomUUID()
         await insertManualTransaction(connection, uid, transactionId, transaction)
         return transactionToPublic({
@@ -302,10 +300,6 @@ function createTransactionCommandService({ getPool }) {
         const accounts = await validateTransactionRelations(connection, uid, transaction, [
           current.sourceAccountId,
           current.destinationAccountId
-        ])
-        await assertCashBalanceChanges(connection, uid, accounts, [
-          { transaction: current, multiplier: -1n },
-          { transaction }
         ])
 
         await connection.execute(
@@ -374,9 +368,6 @@ function createTransactionCommandService({ getPool }) {
         ensureDeletable(current, data.version)
         // 停用阻止新增/编辑，不阻止删除历史普通账目；仍锁账户并检查现金余额。
         const accounts = await lockAccounts(connection, uid, [current.sourceAccountId, current.destinationAccountId], { allowArchived: true })
-        await assertCashBalanceChanges(connection, uid, accounts, [
-          { transaction: current, multiplier: -1n }
-        ])
         await permanentlyDelete(connection, uid, [current])
         return {
           transactionId: current.transactionId,

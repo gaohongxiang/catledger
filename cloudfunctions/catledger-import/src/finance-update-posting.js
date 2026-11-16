@@ -7,7 +7,6 @@ const { commandResult } = require('./command-result')
 const { eventAllocation, allocationAccountsValid, allocationTransactionDrafts } = require('./funds-allocation')
 const { paymentResolutionForEvent } = require('./payment-resolution')
 const fundsEvidence = require('./funds-evidence')
-const { queryCashBalances, assertCashBalancesNotWorsened } = require('./import-cash-guard')
 const { readMapping } = require('./maintenance-side-effects')
 const { MAINTENANCE_POLICY_VERSION } = require('./maintenance-policy')
 const { PLAN_VERSION } = require('./domain-versions')
@@ -593,7 +592,6 @@ async function postInTransaction(connection, uid, data, requestDigest) {
   // so any failure removes the accounts again with the full rollback.
   const newAccounts = await materializeAccountDrafts(connection, uid, updateId, await reachableDraftIds(connection, uid, updateId, ready))
   const lockedAccounts = await lockAccountsAndCategories(connection, uid, ready)
-  const cashBalancesBeforePost = await queryCashBalances(connection, uid, lockedAccounts)
   const identities = await lockEvidenceIdentities(connection, uid, updateId)
   const history = await existingTransactionsForUpdate(connection, uid, updateId)
   // 已纳入贷款整组的来源不能再被另一批次只复用其中一项，否则更正/撤销会留下外部半组依赖。
@@ -718,7 +716,6 @@ async function postInTransaction(connection, uid, data, requestDigest) {
   // Imported transactions, newly materialized accounts and every state
   // transition still belong to this transaction. A cash deficit aborts
   // the whole FinanceUpdate and rolls every formal write back together.
-  await assertCashBalancesNotWorsened(connection, uid, lockedAccounts, cashBalancesBeforePost)
 
   await connection.execute(
     `UPDATE catledger_review_issues

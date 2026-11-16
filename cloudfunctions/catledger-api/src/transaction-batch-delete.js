@@ -1,6 +1,5 @@
 const { ledgerError } = require('./ledger-errors')
 const { executeIdempotentMutation } = require('./ledger-transaction')
-const { assertCashBalanceChanges } = require('./cash-balance-guard')
 const { validateId, parseVersion } = require('./transaction-domain')
 const { lockAccounts } = require('./transaction-command-service')
 const { chunks, ensureDeletable, assertDeleteRange, permanentlyDelete } = require('./transaction-permanent-delete')
@@ -34,7 +33,6 @@ function createBatchDelete({ getPool }) {
       await assertDeleteRange(connection, uid, ids)
       for (const row of rows) ensureDeletable(row, versions.get(row.transactionId))
       const accounts = await lockAccounts(connection, uid, rows.flatMap(row => [row.sourceAccountId, row.destinationAccountId]), { allowArchived: true })
-      await assertCashBalanceChanges(connection, uid, accounts, rows.map(transaction => ({ transaction, multiplier: -1n })))
       // 所有分块共用 executeIdempotentMutation 的用户锁、连接和事务，只在全部完成后提交。
       await permanentlyDelete(connection, uid, rows)
       return { deleted: true, deletedCount: ids.length, transactionIds: ids }

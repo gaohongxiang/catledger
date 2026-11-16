@@ -6,7 +6,6 @@ const provenance = require('./transaction-provenance')
 const store = require('./loan-charge-store')
 const creationReview = require('./loan-deletion-review')
 const { transactionDeltas, queryBookBalance } = require('./cash-balance-guard')
-const { isCash } = require('./account-capabilities')
 
 // 完整范围先计算，再由唯一外层用户锁事务执行。任何依赖都不能静默跳过。
 async function prepare(c, uid, data, secret, selectLoan) {
@@ -93,7 +92,6 @@ async function prepare(c, uid, data, secret, selectLoan) {
   for(const [accountId,delta] of [...changes].sort(([a],[b])=>a.localeCompare(b))){
     const [[account]]=await c.execute('SELECT type,version FROM catledger_accounts WHERE uid=? AND account_id=?',[uid,accountId])
     const balance=await queryBookBalance(c,uid,accountId)
-    if(isCash(account)&&balance+delta<0n&&delta<0n)block('CASH_BALANCE','撤销后现金余额不足，请先在账户中核对。',{label:'核对账户',url:'/pages/accounts/index'})
     accountChanges.push({accountId,deltaMinor:String(delta),balanceMinor:String(balance),version:Number(account.version)})
   }
   const counts={drawdowns:0,repayments:0,fees:0,balanceAdjustments:0,retained:transactions.filter(t=>t.disposition==='retain').length}
