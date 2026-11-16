@@ -716,6 +716,8 @@ function createAccountService({ getPool }) {
         if (manualDebtMinor !== undefined && current.type !== 'borrow') throw ledgerError('VALIDATION_ERROR')
         if (snapshotBalanceMinor !== undefined && current.nature !== 'asset') throw ledgerError('VALIDATION_ERROR')
         const snapshotTouched = availableLimitMinor !== undefined || manualDebtMinor !== undefined || snapshotBalanceMinor !== undefined
+        const statementTouched = ['statementDueMinor', 'statementMinimumMinor', 'statementDueDate', 'statementCycle']
+          .some(key => Object.prototype.hasOwnProperty.call(data, key))
         const nextAvailableLimit = availableLimitMinor === undefined
           ? (current.availableLimitMinor == null ? null : minorUnitsToString(current.availableLimitMinor))
           : availableLimitMinor
@@ -730,6 +732,8 @@ function createAccountService({ getPool }) {
           : (current.snapshotSource == null ? null : String(current.snapshotSource))
         const snapshotAsOfClause = snapshotTouched ? 'CURRENT_TIMESTAMP(3)' : '?'
         const snapshotAsOfValue = snapshotTouched ? undefined : current.snapshotAsofAt
+        const statementAsOfClause = statementTouched ? 'CURRENT_TIMESTAMP(3)' : '?'
+        const statementAsOfValue = statementTouched ? undefined : current.statementAsofAt
 
         try {
           await connection.execute(
@@ -737,12 +741,12 @@ function createAccountService({ getPool }) {
                 SET name = ?, normalized_name = ?, statement_day = ?, repayment_day = ?, credit_limit_minor = ?,
                     open_date = ?, statement_due_minor = ?, statement_minimum_minor = ?, statement_due_date = ?, statement_cycle = ?,
                     available_limit_minor = ?, manual_debt_minor = ?, snapshot_balance_minor = ?, snapshot_source = ?,
-                    snapshot_asof_at = ${snapshotAsOfClause}, version = version + 1
+                    snapshot_asof_at = ${snapshotAsOfClause}, statement_asof_at = ${statementAsOfClause}, version = version + 1
               WHERE uid = ? AND account_id = ? AND version = ?`,
             [name, normalizedName, billing.statementDay, billing.repaymentDay, billing.creditLimitMinor,
               billing.openDate, billing.statementDueMinor, billing.statementMinimumMinor, billing.statementDueDate, billing.statementCycle,
               nextAvailableLimit, nextManualDebt, nextSnapshotBalance, nextSnapshotSource,
-              ...(snapshotTouched ? [] : [snapshotAsOfValue]),
+              ...(snapshotTouched ? [] : [snapshotAsOfValue]), ...(statementTouched ? [] : [statementAsOfValue]),
               uid, current.accountId, version]
           )
         } catch (error) {
