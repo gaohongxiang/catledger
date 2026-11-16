@@ -5,6 +5,7 @@ const refundView = require('./refund-state')
 const scheduleForm = require('../../../../services/loan-schedule-form')
 const accountOwnership = require('../../domain/import-review/account-ownership')
 const { ASSET_TYPES, LEGACY_LIABILITY_TYPES } = require('../../../../utils/account-type-registry')
+const { isCreditCard } = require('../../../../utils/account-capabilities')
 const has = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key)
 const MOVEMENTS = ['internal_transfer', 'borrow', 'repayment']
 const ASSETS = ASSET_TYPES, DEBTS = LEGACY_LIABILITY_TYPES
@@ -131,7 +132,7 @@ function locateHuabeiRepaymentAccount(row, events, accounts) {
   const named = []
   for (const account of accounts || []) {
     if (!account || !account.accountId || account.archivedAt || account.archived || account.unavailable) continue
-    if (account.type && account.type !== 'credit') continue
+    if (account.type && !isCreditCard(account)) continue
     if (['支付宝花呗信用购', '支付宝花呗', '花呗', '支付宝信用购', '信用购'].includes(compactAccountName(account.name))) named.push(account.accountId)
   }
   return new Set(named).size === 1 ? named[0] : ''
@@ -576,7 +577,7 @@ function derive(row, draft, catalogs = {}) {
         const snapshotId = typeof catalogs.snapshotId === 'string' ? catalogs.snapshotId.trim() : ''
         const name = String(accountDraft.name || '').normalize('NFKC').trim().replace(/\s+/g, ' ')
         if (!snapshotId) invalid('plan', '尚未读取本批账户资料，请重新打开本次导入后再创建计划')
-        if (!name || Array.from(name).length > 32 || accountDraft.type !== 'credit' || accountDraft.currency !== 'CNY') {
+        if (!name || Array.from(name).length > 32 || !isCreditCard(accountDraft) || accountDraft.currency !== 'CNY') {
           invalid('plan', '本批信用卡资料不完整，请先核对账户名称和类型')
         } else if (snapshotId) importAccountDraft = { snapshotId, name, type: 'credit', currency: 'CNY',
           ...(accountDraft.creationKey ? { creationKey: accountDraft.creationKey } : {}) }

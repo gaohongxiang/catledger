@@ -13,6 +13,7 @@ const attribution = require('../domain/import-review/installment-plan')
 const business = require('../domain/import-review/installment-business')
 const draftPolicy = require('../domain/import-review/account-draft-policy')
 const accountTypes = require('../domain/import-review/account-type-policy')
+const { isCreditCard } = require('../../../utils/account-capabilities')
 const accountGrouping = require('../domain/import-review/account-issue-grouping')
 const creationFacts = require('../domain/import-review/account-creation-facts')
 const { referenceFailure } = require('../domain/import-review/review/event-references')
@@ -685,7 +686,7 @@ function create(facts) {
     const named = []
     for (const account of accounts.values()) {
       if (!account || !account.accountId || account.archivedAt || account.archived || account.unavailable) continue
-      if (account.type && account.type !== 'credit') continue
+      if (account.type && !isCreditCard(account)) continue
       if (['支付宝花呗信用购', '支付宝花呗', '花呗', '支付宝信用购', '信用购'].includes(compactAccountName(account.name))) named.push(account.accountId)
     }
     return new Set(named).size === 1 ? named[0] : ''
