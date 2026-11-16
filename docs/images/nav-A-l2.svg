@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1466" height="898" font-family="-apple-system,PingFang SC,sans-serif">
+<rect width="1466" height="898" fill="#F0ECE4"/>
+<text x="50" y="68" font-size="17" fill="#322E28" font-weight="600">A · 点「明细」</text>
+<g transform="translate(44,80)">
+<rect x="0" y="0" width="430" height="760" rx="30" fill="#FAF8F4" stroke="#D2CCC2" stroke-width="1.5"/>
+<text x="24" y="40" font-size="24" fill="#3C3832" font-weight="600">明细</text>
+<text x="24" y="64" font-size="13" fill="#968F86">记和看都在这里</text>
+<rect x="20" y="88" width="390" height="38" rx="19" fill="#EEE8E0"/>
+<rect x="24.0" y="92" width="187.0" height="30" rx="15" fill="#FFFFFF"/>
+<text x="117.5" y="112" font-size="14" fill="#3C3832" text-anchor="middle">记录</text>
+<text x="312.5" y="112" font-size="14" fill="#968F86" text-anchor="middle">记一笔 / 导入</text>
+<rect x="20" y="144" width="390" height="64" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="172" font-size="16" fill="#3C3832">便利店  −18.00</text>
+<text x="38" y="194" font-size="12" fill="#968F86">今天 · 餐饮 · 微信</text><rect x="20" y="216" width="390" height="64" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="244" font-size="16" fill="#3C3832">打车  −32.50</text>
+<text x="38" y="266" font-size="12" fill="#968F86">昨天 · 交通 · 支付宝</text><rect x="20" y="288" width="390" height="64" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="316" font-size="16" fill="#3C3832">工资  +12000.00</text>
+<text x="38" y="338" font-size="12" fill="#968F86">10月 · 收入</text><rect x="20" y="364" width="390" height="90" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="392" font-size="16" fill="#3C3832">分类管理  ›</text>
+<text x="38" y="414" font-size="12" fill="#968F86">管理收入 / 支出分类（两级）</text>
+<rect x="0" y="660" width="430" height="100" fill="#FFFFFF"/>
+<line x1="0" y1="660" x2="430" y2="660" stroke="#E4DED4"/>
+<circle cx="53.75" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="53.75" y="734" font-size="16" fill="#3C3832" text-anchor="middle">资产</text>
+<circle cx="161.25" cy="690" r="14" fill="#F5E6D6" stroke="#C4783C" stroke-width="1.8"/>
+<text x="161.25" y="734" font-size="16" fill="#C4783C" text-anchor="middle">明细</text>
+<circle cx="268.75" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="268.75" y="734" font-size="16" fill="#3C3832" text-anchor="middle">看板</text>
+<circle cx="376.25" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="376.25" y="734" font-size="16" fill="#3C3832" text-anchor="middle">我的</text>
+</g>
+<text x="524" y="68" font-size="17" fill="#322E28" font-weight="600">A · 点「资产」</text>
+<g transform="translate(518,80)">
+<rect x="0" y="0" width="430" height="760" rx="30" fill="#FAF8F4" stroke="#D2CCC2" stroke-width="1.5"/>
+<text x="24" y="40" font-size="24" fill="#3C3832" font-weight="600">资产</text>
+<text x="24" y="64" font-size="13" fill="#968F86">账户 + 净值 + 欠款</text>
+<rect x="20" y="88" width="390" height="84" rx="14" fill="#F5E6D6" stroke="#C4783C"/>
+<text x="38" y="116" font-size="16" fill="#3C3832">净资产 ¥182,300</text>
+<text x="38" y="138" font-size="12" fill="#968F86">资产 210,000 − 负债 27,700</text>
+<rect x="20" y="182" width="390" height="58" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="210" font-size="16" fill="#3C3832">招行信用卡  待还 ¥8,240</text>
+<text x="38" y="232" font-size="12" fill="#968F86">信用账户 · 额度 50,000</text><rect x="20" y="248" width="390" height="58" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="276" font-size="16" fill="#3C3832">招行储蓄卡  ¥120,000</text>
+<text x="38" y="298" font-size="12" fill="#968F86">资产 · 储蓄卡</text><rect x="20" y="314" width="390" height="58" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="342" font-size="16" fill="#3C3832">房贷  剩余 ¥18,000</text>
+<text x="38" y="364" font-size="12" fill="#968F86">其他负债 · 贷款</text><rect x="20" y="382" width="390" height="58" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="410" font-size="16" fill="#3C3832">＋ 新建账户</text>
+<text x="38" y="432" font-size="12" fill="#968F86">管理资产、负债账户</text>
+<rect x="0" y="660" width="430" height="100" fill="#FFFFFF"/>
+<line x1="0" y1="660" x2="430" y2="660" stroke="#E4DED4"/>
+<circle cx="53.75" cy="690" r="14" fill="#F5E6D6" stroke="#C4783C" stroke-width="1.8"/>
+<text x="53.75" y="734" font-size="16" fill="#C4783C" text-anchor="middle">资产</text>
+<circle cx="161.25" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="161.25" y="734" font-size="16" fill="#3C3832" text-anchor="middle">明细</text>
+<circle cx="268.75" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="268.75" y="734" font-size="16" fill="#3C3832" text-anchor="middle">看板</text>
+<circle cx="376.25" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="376.25" y="734" font-size="16" fill="#3C3832" text-anchor="middle">我的</text>
+</g>
+<text x="998" y="68" font-size="17" fill="#322E28" font-weight="600">A · 点「看板」</text>
+<g transform="translate(992,80)">
+<rect x="0" y="0" width="430" height="760" rx="30" fill="#FAF8F4" stroke="#D2CCC2" stroke-width="1.5"/>
+<text x="24" y="40" font-size="24" fill="#3C3832" font-weight="600">看板</text>
+<text x="24" y="64" font-size="13" fill="#968F86">首页总览 + 统计</text>
+<rect x="20" y="88" width="390" height="38" rx="19" fill="#EEE8E0"/>
+<rect x="24.0" y="92" width="187.0" height="30" rx="15" fill="#FFFFFF"/>
+<text x="117.5" y="112" font-size="14" fill="#3C3832" text-anchor="middle">总览</text>
+<text x="312.5" y="112" font-size="14" fill="#968F86" text-anchor="middle">统计</text>
+<rect x="20" y="144" width="390" height="130" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="172" font-size="16" fill="#3C3832">本月概览</text>
+<text x="38" y="194" font-size="12" fill="#968F86">笔数 · 日均 · 单笔最大 · 收支趋势</text><rect x="20" y="290" width="390" height="130" rx="14" fill="#FFFFFF" stroke="#E8E2D8"/>
+<text x="38" y="318" font-size="16" fill="#3C3832">负债与分期</text>
+<text x="38" y="340" font-size="12" fill="#968F86">负债率 · 本月待还 · 未来12月</text>
+<rect x="0" y="660" width="430" height="100" fill="#FFFFFF"/>
+<line x1="0" y1="660" x2="430" y2="660" stroke="#E4DED4"/>
+<circle cx="53.75" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="53.75" y="734" font-size="16" fill="#3C3832" text-anchor="middle">资产</text>
+<circle cx="161.25" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="161.25" y="734" font-size="16" fill="#3C3832" text-anchor="middle">明细</text>
+<circle cx="268.75" cy="690" r="14" fill="#F5E6D6" stroke="#C4783C" stroke-width="1.8"/>
+<text x="268.75" y="734" font-size="16" fill="#C4783C" text-anchor="middle">看板</text>
+<circle cx="376.25" cy="690" r="14" fill="none" stroke="#968F86" stroke-width="1.8"/>
+<text x="376.25" y="734" font-size="16" fill="#3C3832" text-anchor="middle">我的</text>
+</g>
+</svg>
