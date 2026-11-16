@@ -70,7 +70,7 @@ function createHost() {
       this.setData({ activeTab: next.id, navTitle: next.title, ['mounted.' + next.id]: true })
       const bar = this.getTabBar()
       // 高亮由 tab bar 的 activeKey 唯一驱动；host 明确告知该高亮哪个 key，不写下标。
-      if (bar) { bar.setData({ hidden: false, entryOpen: false }); if (bar.setActiveKey) bar.setActiveKey(visualKey(next.id)) }
+      if (bar) { bar.setData({ hidden: false, entryOpen: false, activeTab: next.id }); if (bar.setActiveKey) bar.setActiveKey(visualKey(next.id)) }
       const current = this.activePanel()
       if (this._shellVisible && current) current.activate()
     },
