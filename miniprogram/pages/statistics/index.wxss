@@ -483,3 +483,57 @@
 .ranking-delta { flex: 0 0 auto; font-size: 20rpx; line-height: 1.4; padding: 2rpx 8rpx; border-radius: 8rpx; font-variant-numeric: tabular-nums; }
 .delta-up { color: var(--sem-expense, #b54738); background: rgba(181, 71, 56, .12); }
 .delta-down { color: var(--sem-income, #477153); background: rgba(71, 113, 83, .12); }
+
+/* 分期年化 IRR 排行：与上方环图图例同一套字号（--font-caption 24rpx、常规字重、名字省略）。 */
+.irr-row { padding: 12rpx 0 10rpx; border-bottom: 1rpx solid var(--theme-line); }
+.irr-row:last-child { border-bottom: none; }
+.irr-line { display: flex; align-items: center; gap: 10rpx; min-width: 0; font-size: var(--font-caption, 24rpx); }
+.irr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--theme-ink); }
+.irr-share { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+.irr-peak { flex: 0 0 auto; font-size: 20rpx; padding: 1rpx 10rpx; border-radius: 999rpx; font-variant-numeric: tabular-nums; }
+.irr-peak-low { color: var(--sem-income, #477153); background: rgba(71, 113, 83, .12); }
+.irr-peak-medium { color: var(--theme-warning, #b45309); background: rgba(180, 83, 9, .10); }
+.irr-peak-high { color: var(--sem-expense, #b54738); background: rgba(181, 71, 56, .10); }
+.irr-peak-very-high { color: #8f2f26; background: rgba(143, 47, 38, .14); }
+.irr-tone-low { color: var(--sem-income, #477153); }
+.irr-tone-medium { color: var(--theme-warning, #b45309); }
+.irr-tone-high { color: var(--sem-expense, #b54738); }
+.irr-tone-very-high { color: #8f2f26; }
+.irr-bar-track { height: 10rpx; margin: 8rpx 0 6rpx; border-radius: 999rpx; background: var(--theme-surface-muted, #f1ecf4); overflow: hidden; }
+.irr-bar { height: 100%; border-radius: 999rpx; }
+.irr-bar-low { background: var(--sem-income, #4f9270); }
+.irr-bar-medium { background: #c99046; }
+.irr-bar-high { background: var(--sem-expense, #b54738); }
+.irr-bar-very-high { background: #8f2f26; }
+.irr-sub-line { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; font-size: 20rpx; color: var(--theme-text-muted); }
+.irr-sub-meta { flex: 0 0 auto; }
+.irr-sub-sum { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.irr-caret { flex: 0 0 auto; color: var(--theme-accent, #8e6f9f); }
+.irr-plans { margin: 10rpx 0 2rpx; padding-left: 12rpx; border-left: 2rpx solid var(--theme-line); }
+.irr-plan { padding: 10rpx 0; }
+.irr-plan:active { opacity: .6; }
+.irr-plan-name-line { display: flex; align-items: baseline; gap: 10rpx; font-size: var(--font-caption, 24rpx); }
+.irr-plan-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--theme-ink); }
+.irr-plan-rate { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+.irr-plan-meta { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; margin-top: 4rpx; font-size: 20rpx; color: var(--theme-text-muted); }
+.irr-plan-sum { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.irr-plan-status { padding: 1rpx 10rpx; border-radius: 999rpx; }
+.irr-status-active { color: var(--theme-accent, #8e6f9f); background: var(--theme-accent-soft, #efe4f5); }
+.irr-status-settled { color: var(--theme-text-muted); background: var(--theme-surface-muted, #f1ecf4); }
+
+/* IRR 排行「展开全部 / 收起」按钮：默认只列前 5 家，点此展开余下，保留完整视觉不丢信息。 */
+.irr-more { display: flex; align-items: center; justify-content: center; gap: 6rpx; margin-top: 6rpx; padding: 20rpx 0 10rpx; font-size: 24rpx; color: var(--theme-accent, #8e6f9f); }
+.irr-more:active { opacity: .7; }
+
+/* IRR 排行说明按钮 + 弹层。浮层挂在 panel.wxml 的 scroll-view 之外，fixed 相对面板视口正常。 */
+.irr-title { align-items: center; }
+.irr-title-left { display: flex; align-items: center; gap: 8rpx; }
+.irr-info { display: inline-flex; align-items: center; justify-content: center; width: 40rpx; height: 40rpx; border-radius: 50%; color: var(--theme-accent, #8e6f9f); font-size: 26rpx; line-height: 1; }
+.irr-info:active { background: var(--theme-accent-soft, #efe4f5); }
+.irr-guide-layer { position: fixed; inset: 0; z-index: 70; }
+.irr-guide-scrim { position: absolute; inset: 0; background: rgba(20, 16, 24, .42); }
+.irr-guide-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: 620rpx; max-width: 88vw; max-height: 74vh; display: flex; flex-direction: column; padding: 36rpx 34rpx 28rpx; border-radius: 24rpx; background: var(--theme-surface, #fff); box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, .18); }
+.irr-guide-title { font-size: 32rpx; font-weight: 600; color: var(--theme-ink, #2a2330); margin-bottom: 18rpx; }
+.irr-guide-body { display: flex; flex-direction: column; gap: 14rpx; font-size: 24rpx; line-height: 1.55; color: var(--theme-text-muted, #6e6179); overflow-y: auto; }
+.irr-guide-em { color: var(--theme-ink, #2a2330); font-weight: 500; }
+.irr-guide-close { margin-top: 24rpx; align-self: stretch; padding: 20rpx 0; border-radius: 999rpx; background: var(--theme-accent, #8e6f9f); color: var(--theme-on-accent, #fff); font-size: 28rpx; }

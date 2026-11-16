@@ -239,4 +239,49 @@ function categoryDeltaText(comparison) {
   return { tone: negative ? 'down' : 'up', text: (negative ? '↓' : '↑') + pct.toFixed(0) + '%' }
 }
 
-module.exports = { buildStatisticsView, buildLiabilityView, buildMetricsView, formatDelta, categoryDeltaText }
+// 分期年化 IRR 排行：服务端已按「本金加权平均年化」降序聚合好银行行（含峰值、笔数、每笔明细）。
+// 这里只做展示格式化与「黑度」分级（复用贷款详情页 8/15/24 阈值）。bp = 万分比，此处置为百分数。
+// 空列表时 hasRanking=false，页面整段不渲染。
+function buildIrrRankingView(ranking) {
+  // 条形比例尺：动态满格 = 榜内最高年化 × 1.08（排行榜是内部相对比较，动态缩放把高低差拉得最开）。
+  // 下限兜底避免全 0/极小时除零；上限封顶防止异常单笔把其余压成一条线。
+  const list = Array.isArray(ranking) ? ranking : []
+  const maxBp = list.reduce((m, row) => Math.max(m, Number(row.weightedEffectiveBp) || 0), 0)
+  const FULL_BP = Math.min(Math.max(maxBp * 1.08, 500), 6000)
+  const barPct = bp => Math.max(3, Math.min(100, (bp || 0) / FULL_BP * 100)) + '%'
+  const bpText = bp => Number.isFinite(bp) ? (bp / 100).toFixed(1) + '%' : '—'
+  const tone = bp => bp == null ? 'low' : bp > 2400 ? 'very-high' : bp > 1500 ? 'high' : bp > 800 ? 'medium' : 'low'
+  const rows = list.map(row => {
+    const plans = (row.plans || []).map(plan => ({
+      loanId: plan.loanId,
+      name: plan.name || '分期计划',
+      termsText: plan.terms ? plan.terms + '期' : '',
+      statusText: plan.status === 'settled' ? '已结清' : '在借',
+      statusTone: plan.status === 'settled' ? 'settled' : 'active',
+      effectiveText: bpText(plan.effectiveBp),
+      effectiveTone: tone(plan.effectiveBp),
+      // 单笔行尾补原始本金，与总息并排：让人看清「这点息是借多少产生的」，文案与顶部汇总条统一用「总息」。
+      principalText: money.formatMinor(plan.principalMinor || '0'),
+      interestText: money.formatMinor(plan.totalInterestMinor || '0'),
+      barWidth: barPct(plan.effectiveBp)
+    }))
+    return {
+      accountId: row.accountId,
+      nameText: row.accountName || '未命名账户',
+      // 排行榜汇总条：笔数 · 总本金 · 总利息 · 加权年化（年化已在右上角，不在条内重复）。
+      principalSumText: money.formatMinor(row.principalSumMinor || '0'),
+      interestSumText: money.formatMinor(row.interestSumMinor || '0'),
+      weightedText: bpText(row.weightedEffectiveBp),
+      weightedTone: tone(row.weightedEffectiveBp),
+      peakText: bpText(row.peakEffectiveBp),
+      peakTone: tone(row.peakEffectiveBp),
+      planCount: row.planCount,
+      metaText: (row.activeCount ? '在借' + row.activeCount : '') + (row.settledCount ? (row.activeCount ? ' · ' : '') + '结清' + row.settledCount : ''),
+      barWidth: barPct(row.weightedEffectiveBp),
+      plans
+    }
+  })
+  return { hasRanking: rows.length > 0, rows, fullScaleText: (FULL_BP / 100).toFixed(1) + '%' }
+}
+
+module.exports = { buildStatisticsView, buildLiabilityView, buildIrrRankingView, buildMetricsView, formatDelta, categoryDeltaText }

@@ -382,6 +382,9 @@ function createReportingService({ getPool }) {
         const { repaymentPressureQuery } = require('./home-alerts')
         const repaymentPressure = await repaymentPressureQuery(connection, uid, month, 12, trendEndMonth)
         const liabilityBase = require('./liability-summary').liabilitySummary(accounts, paidInterest).liabilities
+        // 分期年化 IRR 排行：覆盖全部计划（含已结清），与负债卡口径解耦，只读派生。口径见 irr-ranking.js。
+        const { planIrrRanking } = require('./installment-service')
+        const liabilityIrrRanking = await planIrrRanking(connection, uid)
         const liabilities = Object.assign({}, liabilityBase, {
           // 合计与负债率：来自 accountTotals 唯一真源，不在此重算。
           debtTotalMinor: totals.liabilitiesMinor,
@@ -394,6 +397,7 @@ function createReportingService({ getPool }) {
           trendEndMonth,
           summary,
           liabilities,
+          liabilityIrrRanking,
           comparisons: buildComparisons(comparisonTrend, month),
           categoryComparisons: { expense: buildCategoryComparisons(categories.expenseCategories, previousCategories.expenseCategories) },
           daily,

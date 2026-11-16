@@ -1,4 +1,22 @@
-const { buildStatisticsView, buildLiabilityView, buildMetricsView, categoryDeltaText } = require('./model')
+const { buildStatisticsView, buildLiabilityView, buildIrrRankingView, buildMetricsView, categoryDeltaText } = require('./model')
+// IRR 排行默认只展示前 IRR_FOLD_LIMIT 家（保留完整视觉），点「展开全部」再看余下。折叠态是页面级 UI 状态，
+// 不放进 model：每次重建排行时沿用当前展开态，避免刷新后无谓地跳回收起。
+const IRR_FOLD_LIMIT = 5
+// 组装 IRR 排行视图：在 model 结果上补折叠态与可见行。做成纯函数（不依赖页面 this），
+// 避免方法未挂到面板实例时出现 "this.irrView is not a function"。
+// rows 仍是全部账户（供展开后完整展示 + 单行下钻明细），visibleRows 是按折叠态切片后的可见部分。
+function buildIrrView(rawRanking, expanded) {
+  const view = buildIrrRankingView(rawRanking)
+  const rows = view.rows || []
+  const showAll = Boolean(expanded)
+  return Object.assign({}, view, {
+    expanded: showAll,
+    visibleRows: showAll ? rows : rows.slice(0, IRR_FOLD_LIMIT),
+    totalCount: rows.length,
+    folded: rows.length > IRR_FOLD_LIMIT,
+    hiddenCount: Math.max(0, rows.length - IRR_FOLD_LIMIT)
+  })
+}
 const pageReadSession = require('../../services/page-read-session')
 const readCache = require('../../services/read-cache')
 const loginGuard = require('../../services/login-guard')
@@ -129,6 +147,8 @@ function createStatisticsPage(dependencies) {
       incomeCategories: [],
       metrics: {},
       liabilityView: { hasLiabilities: false, rows: [], interestRows: [] },
+      irrRankingView: { hasRanking: false, rows: [] },
+      irrGuideOpen: false,
       metricsView: {},
       uncategorized: { transactionCount: 0, amountText: '¥0.00' },
       categorySheetOpen: false,
@@ -181,7 +201,7 @@ function createStatisticsPage(dependencies) {
         if (key !== this._chartTheme) {
           this._chartTheme = key
           const charts = buildStatisticsView(this._statisticsResult, tokens)
-          this.setData({ charts: charts, expenseCategories: prepareCategories(this._statisticsResult.expenseCategories, charts.expenseRing, this._statisticsResult.categoryComparisons && this._statisticsResult.categoryComparisons.expense), incomeCategories: prepareCategories(this._statisticsResult.incomeCategories, charts.incomeRing), rings: { expense: prepareRingLegend(charts.expenseRing, this._statisticsResult.categoryComparisons && this._statisticsResult.categoryComparisons.expense), income: prepareRingLegend(charts.incomeRing, null) }, liabilityView: buildLiabilityView(this._statisticsResult.liabilities, tokens), metricsView: buildMetricsView(this._statisticsResult.metrics, this._statisticsResult.comparisons, this._statisticsResult.month) })
+          this.setData({ charts: charts, expenseCategories: prepareCategories(this._statisticsResult.expenseCategories, charts.expenseRing, this._statisticsResult.categoryComparisons && this._statisticsResult.categoryComparisons.expense), incomeCategories: prepareCategories(this._statisticsResult.incomeCategories, charts.incomeRing), rings: { expense: prepareRingLegend(charts.expenseRing, this._statisticsResult.categoryComparisons && this._statisticsResult.categoryComparisons.expense), income: prepareRingLegend(charts.incomeRing, null) }, liabilityView: buildLiabilityView(this._statisticsResult.liabilities, tokens), irrRankingView: buildIrrView(this._statisticsResult.liabilityIrrRanking, this.data.irrRankingView && this.data.irrRankingView.expanded), metricsView: buildMetricsView(this._statisticsResult.metrics, this._statisticsResult.comparisons, this._statisticsResult.month) })
         }
       }
     },
@@ -257,6 +277,7 @@ function createStatisticsPage(dependencies) {
               income: prepareRingLegend(charts.incomeRing, null)
             },
             liabilityView: buildLiabilityView(result.liabilities, tokens),
+            irrRankingView: buildIrrView(result.liabilityIrrRanking, self.data.irrRankingView && self.data.irrRankingView.expanded),
             metricsView: buildMetricsView(result.metrics, result.comparisons, result.month)
           })
           if (!snapshot && self.openCompletionAfterLoad) {
@@ -341,6 +362,38 @@ function createStatisticsPage(dependencies) {
       const tabBar = this.getTabBar && this.getTabBar()
       if (tabBar) tabBar.setData({ hidden: hidden })
     },
+
+    // 展开/收起整段排行（前 5 家 ↔ 全部）。visibleRows 是切片快照，切换时必须同步重算，
+    // 否则只翻 expanded 而列表仍是旧切片，点按钮看起来没反应。
+    toggleIrrAll: function () {
+      const view = this.data.irrRankingView || {}
+      const rows = view.rows || []
+      const showAll = !view.expanded
+      this.setData({
+        'irrRankingView.expanded': showAll,
+        'irrRankingView.visibleRows': showAll ? rows : rows.slice(0, IRR_FOLD_LIMIT)
+      })
+    },
+
+    // 展开/收起某家银行的 IRR 明细（银行行下钻到每笔分期）。
+    toggleIrrGroup: function (event) {
+      const accountId = event.currentTarget.dataset.id
+      const rows = (this.data.irrRankingView && this.data.irrRankingView.rows) || []
+      const target = rows.find(function (row) { return String(row.accountId) === String(accountId) })
+      if (!target) return
+      const open = !target.expanded
+      this.setData({ ['irrRankingView.rows[' + rows.indexOf(target) + '].expanded']: open })
+    },
+    // 点某笔分期跳到贷款详情页（同款年化口径）。
+    openIrrPlan: function (event) {
+      const loanId = event.currentTarget.dataset.id
+      if (!loanId) return
+      require('../../shell/router').openSubpageUrl('/packages/loans/pages/loan-detail/index?loanId=' + encodeURIComponent(loanId))
+    },
+
+    openIrrGuide: function () { this.setData({ irrGuideOpen: true }) },
+    closeIrrGuide: function () { this.setData({ irrGuideOpen: false }) },
+    stopIrrGuideTap: function () {},
 
     openCategoryCompletion: function () {
       if (this.data.categorySheetLoading) return

@@ -139,6 +139,35 @@
           </view>
         </view>
       </block>
+      <block wx:if="{{irrRankingView.hasRanking}}">
+        <view class="liability-divider"></view>
+        <view class="liability-group-title irr-title">
+          <view class="irr-title-left"><text>分期年化 IRR 排行</text><view class="irr-info" catchtap="openIrrGuide">ⓘ</view></view>
+        </view>
+        <view wx:for="{{irrRankingView.visibleRows}}" wx:key="accountId" class="irr-row" data-id="{{item.accountId}}" bindtap="toggleIrrGroup">
+          <view class="irr-line">
+            <text class="irr-name">{{item.nameText}}</text>
+            <text class="irr-share irr-tone-{{item.weightedTone}}">{{item.weightedText}}</text>
+            <text class="irr-peak irr-peak-{{item.peakTone}}">峰{{item.peakText}}</text>
+          </view>
+          <view class="irr-bar-track"><view class="irr-bar irr-bar-{{item.weightedTone}}" style="width: {{item.barWidth}};"></view></view>
+          <view class="irr-sub-line">
+            <text class="irr-sub-meta">{{item.planCount}}笔{{item.metaText ? ' · ' + item.metaText : ''}}</text>
+            <text class="irr-sub-sum">本金 {{item.principalSumText}} · 总息 {{item.interestSumText}}</text>
+            <text class="irr-caret">{{item.expanded ? '收起 ▴' : '展开 ▾'}}</text>
+          </view>
+          <view wx:if="{{item.expanded}}" class="irr-plans">
+            <view wx:for="{{item.plans}}" wx:for-item="plan" wx:key="loanId" class="irr-plan" data-id="{{plan.loanId}}" catchtap="openIrrPlan">
+              <view class="irr-plan-name-line">
+                <text class="irr-plan-name">{{plan.name}}{{plan.termsText ? ' · ' + plan.termsText : ''}}</text>
+                <text class="irr-plan-rate irr-tone-{{plan.effectiveTone}}">{{plan.effectiveText}}</text>
+              </view>
+              <view class="irr-plan-meta"><text class="irr-plan-status irr-status-{{plan.statusTone}}">{{plan.statusText}}</text><text class="irr-plan-sum">本金 {{plan.principalText}} · 总息 {{plan.interestText}} ›</text></view>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{irrRankingView.folded}}" class="irr-more" catchtap="toggleIrrAll">{{irrRankingView.expanded ? '收起 ▴' : '展开全部 ' + irrRankingView.totalCount + ' 家 ▾'}}</view>
+      </block>
     </view>
   </view>
   </block>
@@ -165,4 +194,5 @@
       </block>
     </view>
   </view>
+
 </view>

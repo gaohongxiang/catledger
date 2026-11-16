@@ -1,1 +1,16 @@
 <scroll-view wx:if="{{panelReady}}" hidden="{{!panelVisible}}" class="panel-scroll" scroll-y refresher-enabled="{{panelRefreshEnabled}}" refresher-triggered="{{panelRefreshing}}" refresher-background="{{themePageColor}}" refresher-default-style="{{themeNavFront === '#ffffff' ? 'white' : 'black'}}" bindrefresherrefresh="refreshPanel" bindscrolltolower="reachPanelBottom" lower-threshold="160"><include src="./content.wxml" /></scroll-view>
+<view wx:if="{{irrGuideOpen}}" class="irr-guide-layer" catchtouchmove="preventTouchMove">
+  <view class="irr-guide-scrim" bindtap="closeIrrGuide"></view>
+  <view class="irr-guide-card" catchtap="stopIrrGuideTap">
+    <text class="irr-guide-title">分期年化 IRR 排行说明</text>
+    <view class="irr-guide-body">
+      <text>· 按银行/账户聚合每笔分期计划，一行一家。</text>
+      <text>· <text class="irr-guide-em">年化 IRR</text>：把每笔分期的现金流按月求解内部收益率，再按复利折算成年化，就是贷款详情页那个「年化」数。等本等息的实际年化会明显高于名义月费率 ×12。</text>
+      <text>· 排序用 <text class="irr-guide-em">本金加权平均</text>：Σ(每笔年化 × 该笔本金) ÷ 本金合计。不是算术平均，避免小额高息把整体拉偏。</text>
+      <text>· <text class="irr-guide-em">「峰」</text>徽标 = 该行里单笔最高的年化，防止被平均值稀释掉最坑那一笔。</text>
+      <text>· 条形长度按当前榜单最高值等比缩放，只用于横向比较谁更黑，不代表绝对占比。</text>
+      <text>· 覆盖全部计划，<text class="irr-guide-em">含已结清</text>的历史分期；默认按年化从高到低展示前 5 家，点「展开全部」可看全部；点击任一行可展开该行每笔分期明细。</text>
+    </view>
+    <button class="irr-guide-close" bindtap="closeIrrGuide">知道了</button>
+  </view>
+</view>

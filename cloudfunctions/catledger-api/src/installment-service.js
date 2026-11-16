@@ -86,6 +86,46 @@ function paidInterestByAccount(c,uid) {
     return new Map([...totals].map(([accountId,minor])=>[accountId,minor.toString()]))
   })
 }
+// 分期年化 IRR 排行：覆盖全部生效分期计划（含已结清），按银行/账户聚合（口径见 irr-ranking.js）。
+// 与 liabilitySummary 解耦——这里不受「账户是否归档」影响地取计划本体，已结清计划也计入历史。
+// 每笔用 buildView 拿全期 summary（判定 settled）+ fullPlan 全期现金流求 IRR。
+async function planIrrRanking(c,uid) {
+  const { planRates, groupRanking } = require('./irr-ranking')
+  const [rows]=await c.execute(`SELECT l.loan_id AS loanId,l.account_id AS accountId,l.name,l.institution,l.kind,
+      l.baseline_principal_minor AS baselinePrincipalMinor,l.schedule_method AS scheduleMethod,l.schedule_terms AS scheduleTerms,
+      l.measurement_kind AS measurementKind,l.quote_type AS quoteType,l.rate_ppm AS ratePpm,l.repayment_minor AS repaymentMinor,
+      l.fee_per_term_minor AS feePerTermMinor,l.fee_upfront_minor AS feeUpfrontMinor,l.first_payment_date AS firstPaymentDate,
+      l.principal_rounding AS principalRounding,l.installment_setup_json AS installmentSetup,l.progress_json AS progress,l.version,
+      a.name AS accountName
+    FROM catledger_loans l JOIN catledger_accounts a ON a.uid=l.uid AND a.account_id=l.account_id
+    WHERE l.uid=? AND l.kind='installment' AND l.deleted_at IS NULL
+      AND l.schedule_terms IS NOT NULL AND l.schedule_method IS NOT NULL
+      AND (l.installment_setup_json IS NOT NULL OR (l.baseline_principal_minor IS NOT NULL AND l.baseline_principal_minor<>0))`,[uid])
+  if(!rows.length)return []
+  const ids=rows.map(r=>r.loanId),marks=ids.map(()=>'?').join(',')
+  const [periods]=await c.execute(PERIOD_SQL+` WHERE p.uid=? AND p.loan_id IN (${marks}) GROUP BY p.uid,p.period_id`,[uid,...ids])
+  const [items]=await c.execute(ITEM_SELECT+` WHERE i.uid=? AND i.loan_id IN (${marks}) AND i.active=1`,[uid,...ids])
+  const prepaid=await require('./installment-prepaid').prepaidFees(c,uid,ids)
+  const grouped=new Map(ids.map(id=>[id,{periods:[],items:[],prepaid:[]}]))
+  for(const row of periods)grouped.get(row.loanId).periods.push(publicPeriod(row))
+  for(const row of items)grouped.get(row.loanId).items.push(publicItem(row))
+  for(const row of prepaid)grouped.get(row.loanId).prepaid.push(row)
+  const entries=[]
+  for(const loan of rows){
+    const value=grouped.get(loan.loanId)
+    let view, rates
+    try {
+      view=buildView(loan,value.periods,value.items,undefined,value.prepaid)
+      rates=planRates(loan,view.original)
+    } catch (error) { continue } // 单笔历史/脏数据不能拖垮整张排行，跳过该笔。
+    if(!rates)continue
+    entries.push({accountId:loan.accountId,accountName:loan.accountName||loan.institution,loanId:loan.loanId,name:loan.name,
+      terms:Number(loan.scheduleTerms),status:view.summary.remainingPrincipalMinor==='0'?'settled':'active',
+      principalMinor:loan.installmentSetup?String((typeof loan.installmentSetup==='string'?JSON.parse(loan.installmentSetup):loan.installmentSetup).originalPrincipalMinor):String(loan.baselinePrincipalMinor),
+      totalInterestMinor:String(view.summary.totalInterestMinor||'0'),rates})
+  }
+  return groupRanking(entries)
+}
 async function totalInterestByAccount(c,uid) {
   const plans=await loadLivePlanSummaries(c,uid)
   const totals=new Map()
@@ -290,4 +330,4 @@ function createInstallmentService({getPool,selectLoan}) {
   }
   return {installments,installment,planCandidates,setInstallmentProgress,confirmInstallments,installmentSources,linkInstallmentSource,reconcileInstallmentSources,archiveInstallment,removeInstallmentItem}
 }
-module.exports={createInstallmentService,loadView,populateTracking,unpaidDebtByAccount,totalInterestByAccount,paidInterestByAccount}
+module.exports={createInstallmentService,loadView,populateTracking,unpaidDebtByAccount,totalInterestByAccount,paidInterestByAccount,planIrrRanking}
