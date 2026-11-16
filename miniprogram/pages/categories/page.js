@@ -19,6 +19,10 @@ function createCategoriesPage(dependencies) {
     formMode: 'create', formTitle: '新建分类', categoryName: '', selectedCategory: null, formKind: 'expense'
   },
 
+  openTransactions: function () {
+    require('../../shell/router').openTab('transactions')
+  },
+
   onLoad: function () {
     // 首次加载放在 onShow：宿主面板挂载时 onLoad 早于激活，登录门禁会静默跳过导致空白。
     // onLoad 只做一次会话登记，真实读取与登录门禁统一在 onShow 处理（与账户面板一致）。

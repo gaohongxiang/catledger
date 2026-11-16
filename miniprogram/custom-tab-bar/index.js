@@ -8,6 +8,7 @@ Component(themeService.component({
     entryOpen: false,
     // activeKey：底栏高亮的唯一事实源（字符串 key，不是数组下标）。高亮 = item.key === activeKey。
     activeKey: 'dashboard',
+    activeTab: 'home',
     // 底部四个可视位左右各两位，纯静态定义（不含 active 状态）。
     // 左：看板(key=dashboard)、明细(key=records)；右：资产(key=assets)、我的(key=profile)。
     tabsLeft: [
@@ -50,7 +51,8 @@ Component(themeService.component({
       const activeTab = currentPage.data.activeTab
       // 二级页沿用其 parent 的高亮 key；visualKey 一处决定，避免这里重复维护映射。
       const key = visualKey(activeTab)
-      if (key && key !== this.data.activeKey) this.setData({ activeKey: key })
+      if (key && key !== this.data.activeKey) this.setData({ activeKey: key, activeTab: activeTab })
+      else if (activeTab !== this.data.activeTab) this.setData({ activeTab: activeTab })
     },
     isLoggedIn: function () {
       return app.hasLoginApproval()
@@ -80,7 +82,7 @@ Component(themeService.component({
       const all = this.data.tabsLeft.concat(this.data.tabsRight)
       const tab = all.find(t => t.key === key)
       if (!tab || tab.kind !== 'single') return
-      if (tab.key === this.data.activeKey) return
+      if (tab.key === this.data.activeKey && tab.tabId === this.data.activeTab) return
       this.closeEntry()
       this.triggerEvent('tabchange', { id: tab.tabId })
     },

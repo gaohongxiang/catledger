@@ -38,6 +38,14 @@ test('看板/明细/资产/我的均为单一切换，不再有二选一弹层',
   assert.equal(bar.data.choiceOpen, undefined)
 })
 
+test('从分类管理点击明细能返回明细，不因高亮 key 相同被忽略', () => {
+  const bar = runtime().component()
+  bar.data.activeKey = 'records'
+  bar.data.activeTab = 'categories'
+  bar.switchTab({ currentTarget: { dataset: { key: 'records' } } })
+  const e = bar.events.pop(); assert.equal(e.name, 'tabchange'); assert.equal(e.detail.id, 'transactions')
+})
+
 test('点「看板」「明细」「资产」「我的」直接 tabchange', () => {
   const bar = runtime().component()
   bar.data.activeKey = 'profile'

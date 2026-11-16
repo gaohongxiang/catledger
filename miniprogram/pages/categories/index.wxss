@@ -239,3 +239,4 @@
 .category-parent-field text:nth-child(2) { margin-left: auto; color: var(--theme-ink); }
 
 .category-name { white-space: nowrap; text-overflow: ellipsis; }
+.category-return { min-height: 56rpx; margin: -8rpx 0 4rpx; color: var(--theme-accent, #be5b24); font-size: var(--font-caption, 24rpx); line-height: 56rpx; }
