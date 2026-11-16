@@ -38,10 +38,14 @@ function getDatabaseConfig(env = process.env) {
     supportBigNumbers: true,
     bigNumberStrings: true,
     waitForConnections: true,
-    connectionLimit: 4,
+    // 贷款页/首页 onShow 一次并发 4~5 个业务请求（loans.list + installmentSources + retainedCharges +
+    // catalog.get + 费用同步），每个请求各持一条连接。上限 4 时会稳定排队打满，把瞬时建连抖动放大成
+    // 「服务连接短暂中断」。放到 10 留出余量，正常并发不会再踩线。
+    connectionLimit: 10,
     queueLimit: 0,
-    // 2s 足够建连；再久说明数据库真的连不上，快速失败交给上层重试，比死等 3s 更不容易把红条抛给首页。
-    connectTimeout: 2000,
+    // 3s 建连：冷启动/VPC 首连偶有慢握手，2s 曾把「刚开门还没热乎」误判成连不上。3s 仍远小于云函数
+    // 超时，配合上方退避（3 次尝试总退避约 0.7s）也不会死等。
+    connectTimeout: 3000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 0
   }
