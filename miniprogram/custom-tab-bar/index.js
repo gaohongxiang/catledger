@@ -111,11 +111,6 @@ Component(themeService.component({
       require('../shell/router').openTab('accounts')
     },
 
-    openCreditLimit: function () {
-      this.closeEntry()
-      if (!this.isLoggedIn()) { this.requestLogin({ afterLogin: () => this.openCreditLimit() }); return }
-      require('../shell/router').openTab('accounts')
-    },
 
     openEntryPage: function (url, failureMessage) {
       if (this._openingPage) return

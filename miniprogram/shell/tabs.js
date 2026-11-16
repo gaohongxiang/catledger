@@ -1,7 +1,7 @@
 const tabs = [
   { id: 'home', route: 'pages/index/index', title: '看板' },
   { id: 'transactions', route: 'pages/transactions/index', title: '明细' },
-  { id: 'statistics', route: 'pages/statistics/index', title: '统计' },
+  { id: 'statistics', route: 'pages/statistics/index', title: '看板' },
   { id: 'accounts', route: 'pages/accounts/index', title: '资产' },
   { id: 'categories', route: 'pages/categories/index', title: '分类管理' },
   { id: 'profile', route: 'pages/profile/index', title: '我的' }

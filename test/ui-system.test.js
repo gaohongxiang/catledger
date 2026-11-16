@@ -233,7 +233,7 @@ test('账户页以净资产和异常余额为主，行内图标直达改名与�
   assert.match(template, /资产合计/)
   assert.match(template, /待还负债/)
   assert.match(template, /总利息/)
-  assert.match(template, /账户总览/)
+  assert.match(template, /资产总览/)
   assert.match(template, /assetCorrectionCount/)
   assert.match(template, /item\.amountTone/)
   assert.match(template, /待校正/)

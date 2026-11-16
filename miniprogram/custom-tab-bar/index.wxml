@@ -3,19 +3,16 @@
 <view wx:if="{{entryOpen && !hidden}}" class="entry-backdrop {{themeClass}}" style="{{themeStyle}}" bindtap="closeEntry" catchtouchmove="keepEntryOpen">
   <view class="entry-sheet" catchtap="keepEntryOpen">
     <view class="entry-heading"><text class="entry-title">添加</text></view>
-    <view class="entry-group-row"><text class="entry-group">明细</text><text class="entry-group-note">只记录，不改余额</text></view>
+    <view class="entry-group-row"><text class="entry-group">明细</text><text class="entry-group-note">记录收支与账单，不影响余额</text></view>
     <view class="entry-option entry-option-secondary" role="button" aria-label="导入账单流水" bindtap="chooseBill">
       <text class="entry-option-title">导入账单流水</text>
     </view>
     <view class="entry-option entry-option-secondary" role="button" aria-label="记一笔流水" bindtap="openEditor">
       <text class="entry-option-title">记一笔流水</text>
     </view>
-    <view class="entry-group-row"><text class="entry-group">资产负债</text><text class="entry-group-note">直接决定净值</text></view>
-    <view class="entry-option entry-option-secondary" role="button" aria-label="更新账户余额" bindtap="openAccountBalance">
-      <text class="entry-option-title">更新账户余额</text>
-    </view>
-    <view class="entry-option entry-option-secondary" role="button" aria-label="更新信用卡额度" bindtap="openCreditLimit">
-      <text class="entry-option-title">更新信用卡额度</text>
+    <view class="entry-group-row"><text class="entry-group">资产负债</text><text class="entry-group-note">更新余额与额度，直接决定净值</text></view>
+    <view class="entry-option entry-option-secondary" role="button" aria-label="更新账户余额或信用卡额度" bindtap="openAccountBalance">
+      <text class="entry-option-title">更新账户余额/信用卡额度</text>
     </view>
     <view class="entry-cancel" role="button" aria-label="取消" bindtap="closeEntry">取消</view>
   </view>
