@@ -550,12 +550,21 @@ function createAccountDetailPage(dependencies) {
     if (!account || account.nature !== 'liability' || this.data.saving) return
     if (mode === this.data.debtMode) return
     if (mode === 'available') {
-      if (account.creditLimitMinor == null) return this.startEditBilling({ currentTarget: { dataset: { field: 'creditLimit' } } })
-      if (account.availableLimitMinor == null) return this.startEditBilling({ currentTarget: { dataset: { field: 'availableLimit' } } })
+      if (account.creditLimitMinor == null) {
+        wx.showToast({ title: '请先填写信用额度，保存后按额度计算', icon: 'none' })
+        return this.startEditBilling({ currentTarget: { dataset: { field: 'creditLimit' } } })
+      }
+      if (account.availableLimitMinor == null) {
+        wx.showToast({ title: '请填写可用额度，保存后按额度计算', icon: 'none' })
+        return this.startEditBilling({ currentTarget: { dataset: { field: 'availableLimit' } } })
+      }
       wx.showToast({ title: '当前账单快照更新，暂按账单计算', icon: 'none' })
       return
     }
-    if (!account.hasStatementData) return this.startEditBilling({ currentTarget: { dataset: { field: 'statementDue' } } })
+    if (!account.hasStatementData) {
+      wx.showToast({ title: '请录入最近账单，保存后按账单计算', icon: 'none' })
+      return this.startEditBilling({ currentTarget: { dataset: { field: 'statementDue' } } })
+    }
     wx.showToast({ title: '当前额度快照更新，暂按额度计算', icon: 'none' })
   },
 

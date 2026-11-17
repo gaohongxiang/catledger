@@ -34,7 +34,8 @@
         </view>
       </view>
         <view wx:if="{{account.nature === 'liability'}}" class="ad-debt-mode">
-          <view class="ad-debt-mode-head"><text>欠款计算方式</text><text class="ad-debt-mode-hint">二选一</text></view>
+          <view class="ad-debt-mode-head"><text>欠款计算方式</text><text class="ad-debt-mode-hint">二选一，不会相加</text></view>
+          <text class="ad-debt-mode-intro">按账单看本期应还，按额度看已用额度；填写对应数据后自动采用。</text>
           <view class="ad-debt-mode-switch">
             <view class="ad-debt-mode-item {{debtMode === 'statement' ? 'is-on' : ''}}" data-mode="statement" bindtap="chooseDebtMode" role="button" aria-label="按账单计算">按账单</view>
             <view class="ad-debt-mode-item {{debtMode === 'available' ? 'is-on' : ''}}" data-mode="available" bindtap="chooseDebtMode" role="button" aria-label="按额度计算">按额度</view>
