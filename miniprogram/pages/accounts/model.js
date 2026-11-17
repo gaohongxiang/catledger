@@ -49,6 +49,12 @@ function statementMonthText(account) {
 
 // 负债账户按「欠款」展示：总欠款（账单本期应还 + 未来未到期次分期剩余本息）。
 // 欠款 > 0 显示「待还」，= 0 显示「已还清」。没导入账单/没本期应还 = 没欠款，属正常，不提示"待确认"。
+function usedLimitText(account) {
+  if (account.creditLimitMinor == null || account.availableLimitMinor == null) return '—'
+  const used = BigInt(account.creditLimitMinor) - BigInt(account.availableLimitMinor)
+  return money.formatMinor((used > 0n ? used : 0n).toString())
+}
+
 function decorateAccount(account) {
   // 资产快照由后端保证非负；旧的负账面余额不再作为“待校正”展示。
   const needsCorrection = false
@@ -64,6 +70,7 @@ function decorateAccount(account) {
       repaymentDayText: account.repaymentDay == null ? '未设置' : '每月 ' + account.repaymentDay + ' 日',
       creditLimitText: account.creditLimitMinor == null ? '未设置' : money.formatMinor(account.creditLimitMinor),
       availableLimitText: account.availableLimitMinor == null ? '未设置' : money.formatMinor(account.availableLimitMinor),
+      usedLimitText: usedLimitText(account),
       openDateText: account.openDate == null || account.openDate === '' ? '未设置' : account.openDate,
       statementDueText: account.statementDueMinor == null ? '未设置' : money.formatMinor(account.statementDueMinor),
       statementMinimumText: account.statementMinimumMinor == null ? '未设置' : money.formatMinor(account.statementMinimumMinor),
