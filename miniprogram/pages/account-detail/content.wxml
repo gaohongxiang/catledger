@@ -40,7 +40,7 @@
         </view>
 <view wx:if="{{account.nature === 'liability'}}" class="ad-debt-mode">
           <view class="ad-debt-mode-head"><text>欠款计算方式</text><text class="ad-debt-mode-hint">二选一，不会相加</text></view>
-          <text class="ad-debt-mode-intro">按账单：本期应还；按额度：已用额度。两边都有数据时，以更新时间更晚的一边为准，不混算。</text>
+          <text class="ad-debt-mode-intro">按额度最准：已用额度就是当前欠款。按账单看导入的本期应还，通常滞后约一个月。</text>
           <view class="ad-debt-mode-switch">
             <view class="ad-debt-mode-item {{debtMode === 'available' ? 'is-on' : ''}}" data-mode="available" bindtap="chooseDebtMode" role="button" aria-label="按额度计算">按额度</view>
             <view class="ad-debt-mode-item {{debtMode === 'statement' ? 'is-on' : ''}}" data-mode="statement" bindtap="chooseDebtMode" role="button" aria-label="按账单计算">按账单</view>
