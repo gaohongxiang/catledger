@@ -58,7 +58,7 @@ test('0030初始化标记可重入；老用户只读、并发补齐、失效身�
     const results = await Promise.all(Array.from({ length: 8 }, () => repository.bootstrap(identity)))
     assert.ok(results.every(row => row.uid === first.uid && row.dataRevision === String(BigInt(first.dataRevision) + 1n)))
     const [[state]] = await lab.owner.execute('SELECT initialization_version AS initVersion,CAST(data_revision AS CHAR) AS dataRevision FROM catledger_users WHERE uid=?', [first.uid])
-    assert.equal(Number(state.initVersion), 1)
+    assert.equal(Number(state.initVersion), 2)
     const [categories] = await lab.owner.execute('SELECT category_id AS id,system_key AS systemKey,name,archived_at AS archivedAt FROM catledger_categories WHERE uid=?', [first.uid])
     assert.equal(categories.filter(row => row.systemKey === missing.systemKey).length, 1)
     assert.equal(categories.filter(row => row.systemKey === colliding.systemKey).length, 0)

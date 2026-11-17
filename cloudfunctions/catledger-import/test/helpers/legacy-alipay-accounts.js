@@ -16,7 +16,10 @@ function legacyFields(value, method = null) {
   if (!value || typeof value !== 'object') return value
   if (Array.isArray(value)) return value.map(item => legacyFields(item, method))
   const result = Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !['bindingKey', 'binding', 'accountBindingVersion'].includes(key))
+    // v34 事件还没有 paymentAccountReferences / 分组版本；保留它们会让现行 memberReference
+    // 优先取原子引用，重新分裂出旧夹具不该存在的第三账户组。
+    .filter(([key]) => !['bindingKey', 'binding', 'accountBindingVersion',
+      'paymentAccountReferences', 'paymentAccountGroupsVersion'].includes(key))
     .map(([key, item]) => [key, legacyFields(item, method)]))
   return method ? legacyReference(result, method) : result
 }
@@ -61,7 +64,7 @@ async function restoreLegacyAccountPlan(pool, uid, updateId) {
         target.referenceKind = 'aggregate'
         target.aggregateFamily = 'alipay_huabei_credit'
         target.paymentMethodKey = null
-        target.accountIdentityKey = ''
+        target.accountIdentityKey = 'account-identity-v2:alipay:alipay_huabei_credit'
         target.unresolvedReason = 'aggregate_allocation_required'
         delete target.resolvedAccountId
         target.candidates = candidates
@@ -82,7 +85,10 @@ async function restoreLegacyAccountPlan(pool, uid, updateId) {
       WHERE m.uid=? AND m.update_id=? AND m.object_type='event' AND i.issue_type='account_mapping'
         AND i.status IN ('open','resolved') ORDER BY m.issue_id,m.sort_order,m.member_id`, [uid, updateId])
     const byIssue = new Map()
-    for (const member of members) {
+    // v34 没有 payment_target 成员角色；该成员来自现行 paymentAccountReferences，旧图不能保留。
+    for (const member of members.filter(row => row.memberRole === 'payment_target')) await connection.execute(
+      'DELETE FROM catledger_review_issue_members WHERE uid=? AND member_id=?', [uid, member.memberId])
+    for (const member of members.filter(row => row.memberRole !== 'payment_target')) {
       const reference = memberReference(byId.get(member.objectId), member)
       if (!reference) throw new Error('Legacy account fixture member has no reference')
       if (!byIssue.has(member.issueId)) byIssue.set(member.issueId, new Map())

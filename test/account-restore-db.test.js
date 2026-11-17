@@ -44,10 +44,12 @@ test('账户停用恢复：真实 Page、handler 与隔离 MySQL', { skip: !proc
       let loan = await h.create({ accountId: debt.accountId })
       await h.configure(loan)
       loan = (await h.api('loans.get', { loanId: loan.loanId })).loan
-      const repayment = { requestId: randomUUID(), mode: 'new', kind: 'repayment', assetAccountId: h.assetAccountId,
+      const periods = await h.api('loans.periods', { loanId: loan.loanId, pageSize: 40 })
+      const firstPeriod = periods.items[0]
+      const repayment = { requestId: randomUUID(), mode: 'new', kind: 'repayment', assetAccountId: h.assetAccountId, simplePeriod: true,
         occurredLocalAt: '2026-04-30T12:00:00', timezoneOffsetMinutes: -480, totalMinor: '1000', confirmed: true,
-        allocations: [{ loanId: loan.loanId, version: loan.version, principalMinor: '1000', interestMinor: '0', feeMinor: '0',
-          interestTreatment: 'expense', feeTreatment: 'expense' }] }
+        allocations: [{ loanId: loan.loanId, version: periods.loanVersion, period: { periodNumber: firstPeriod.periodNumber, version: firstPeriod.version },
+          principalMinor: '1000', interestMinor: '0', feeMinor: '0', interestTreatment: 'expense', feeTreatment: 'expense' }] }
       const archived = await archive(debt.accountId)
       await assert.rejects(h.api('loans.record', repayment), { publicCode: 'ACCOUNT_INACTIVE' })
       const before = await snapshot()
@@ -57,7 +59,8 @@ test('账户停用恢复：真实 Page、handler 与隔离 MySQL', { skip: !proc
       assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, '600000')
       await h.api('loans.record', repayment)
       assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, '599000')
-      assert.equal((await current(debt.accountId)).bookBalanceMinor, '-599000')
+      // 逐期记账同时把本期利息 2000 作为负债费用入账，再扣减实付本金 1000：账面净增 1000。
+      assert.equal((await current(debt.accountId)).bookBalanceMinor, '-601000')
     })
 
     await t.test('原请求并发、重复恢复及过期版本；旧恢复回执不能恢复后来再次停用的账户', async () => {
@@ -80,19 +83,26 @@ test('账户停用恢复：真实 Page、handler 与隔离 MySQL', { skip: !proc
       const other = localServices({ apiPool: h.apiPool, importPool: h.importPool, subject: 'synthetic-account-restore-other' })
       await call(other.api, 'bootstrap')
       await assert.rejects(call(other.api, 'accounts.restore', request(await current(bank.accountId))), { publicCode: 'NOT_FOUND' })
-      await assert.rejects(call(other.api, 'transactions.commandResult', { requestId: input.requestId, commandAction: 'accounts.restore' }), { publicCode: 'OPERATION_UNCONFIRMED' })
+      const foreignReceipt = await call(other.api, 'transactions.commandResult', { requestId: input.requestId, commandAction: 'accounts.restore' })
+      assert.equal(foreignReceipt.found, false)
+      assert.equal(foreignReceipt.result, null)
     })
 
     await t.test('同名活动账户不能被覆盖，处理冲突后可用原 ID 恢复存量账户', async () => {
       const archived = await archive(h.assetAccountId)
-      let replacement = await h.api('accounts.create', { requestId: randomUUID(), type: 'bank', name: archived.name, openingDisplayBalanceMinor: '0' })
+      let replacement = await h.api('accounts.create', { requestId: randomUUID(), type: 'bank', name: archived.name,
+        openingDisplayBalanceMinor: '0', occurredLocalAt: '2026-04-30T12:00:00', timezoneOffsetMinutes: -480 })
       const before = await snapshot()
       const ui = realPage(h), page = ui.page('account-detail')
       page.onLoad({ accountId: archived.accountId }); await page.loadAccount(); await page.restore()
       assert.match(page.data.errorMessage, /同名活动账户/)
       assert.equal(page.data.pendingAccountAction, '')
       assert.equal((await current(archived.accountId)).archived, true)
-      assert.deepEqual(await current(replacement.accountId), replacement)
+      const { snapshotAsofAt: createdSnapshotAt, ...replacementFields } = replacement
+      const { snapshotAsofAt: listedSnapshotAt, ...listedFields } = await current(replacement.accountId)
+      assert.ok(createdSnapshotAt)
+      assert.ok(listedSnapshotAt)
+      assert.deepEqual(listedFields, replacementFields)
       assert.deepEqual(await snapshot(), before)
       replacement = await h.api('accounts.update', { ...request(replacement), name: '合成同名冲突已处理' })
       await page.restore()
@@ -125,7 +135,9 @@ test('账户停用恢复：真实 Page、handler 与隔离 MySQL', { skip: !proc
       assert.equal(updated && failed, true)
       assert.deepEqual(await current(bank.accountId), bank)
       assert.deepEqual((await h.owner.execute('SELECT data_revision AS revision FROM catledger_users WHERE uid=?', [h.uid]))[0][0], before)
-      await assert.rejects(h.api('transactions.commandResult', { requestId: input.requestId, commandAction: 'accounts.restore' }), { publicCode: 'OPERATION_UNCONFIRMED' })
+      const failedReceipt = await h.api('transactions.commandResult', { requestId: input.requestId, commandAction: 'accounts.restore' })
+      assert.equal(failedReceipt.found, false)
+      assert.equal(failedReceipt.result, null)
       assert.equal((await h.api('accounts.restore', input)).archived, false)
     })
 

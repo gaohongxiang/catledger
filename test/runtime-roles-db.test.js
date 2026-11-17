@@ -8,11 +8,12 @@ test('API/import separate runtime roles: V2 paging, atomic chunks, replay, balan
   const { isolatedMysql } = require('../scripts/isolated-mysql'), grants = require('../scripts/runtime-role-grants')
   const db = await isolatedMysql()
   try {
-    assert.equal(db.migrations, 38)
+    const migrationCount = (await require('node:fs/promises').readdir(require('node:path').resolve(__dirname, '../migrations'))).filter(name => /^\d{4}_.+\.sql$/.test(name)).length
+    assert.equal(db.migrations, migrationCount)
     const apiPool = await db.role('api', grants.api), importPool = await db.role('import', grants.importer)
     for (const pool of [apiPool, importPool]) {
       await assert.rejects(pool.query('CREATE TABLE forbidden_probe (id INT)'), { code: 'ER_TABLEACCESS_DENIED_ERROR' })
-      for (const table of ['catledger_accounts', 'catledger_categories', 'catledger_import_files', 'catledger_source_identities', 'catledger_loan_charge_audit']) {
+      for (const table of ['catledger_categories', 'catledger_import_files', 'catledger_source_identities', 'catledger_loan_charge_audit']) {
         await assert.rejects(pool.query(`DELETE FROM ${table} WHERE 1 = 0`), { code: 'ER_TABLEACCESS_DENIED_ERROR' })
       }
       await assert.rejects(pool.query('UPDATE catledger_finance_actions SET decision_json = decision_json WHERE 1 = 0'), { code: 'ER_TABLEACCESS_DENIED_ERROR' })
@@ -62,12 +63,13 @@ test('API/import separate runtime roles: V2 paging, atomic chunks, replay, balan
     const request = { requestId: randomUUID(), updateId, version: mapped.appliedVersion }
     failChunk = true
     assert.equal((await services.import({ action: 'financeUpdates.post', data: request })).error.code, 'INTERNAL_ERROR')
-    assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor, '20000')
+    const balance = async () => { const row = (await api('accounts.list')).accounts[0]; return String(BigInt(row.snapshotBalanceMinor || '0') + BigInt(row.bookBalanceMinor)) }
+    assert.equal(await balance(), '20000')
     assert.equal((await imp('financeUpdates.summary', { updateId })).update.version, mapped.appliedVersion)
     failChunk = false
     const results = await Promise.all([imp('financeUpdates.post', request), imp('financeUpdates.post', request)]).catch(error => { throw new Error(error.message + ' ' + deniedQuery) })
     assert.deepEqual(results[0], results[1]); assert.equal(results[0].posting.createdTransactionCount, 121)
-    assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor, '7900')
+    assert.equal(await balance(), '7900')
     const stats = await api('statistics.get', { month: '2026-09', trendEndMonth: '2026-10' })
     assert.equal(stats.summary.expenseMinor, '12100'); assert.equal(stats.cashFlowTrend.at(-1).month, '2026-10')
     const postedPage = await imp('economicEvents.list', { updateId })
@@ -78,13 +80,13 @@ test('API/import separate runtime roles: V2 paging, atomic chunks, replay, balan
     const undone = await imp('financeUpdates.undo', undo)
     assert.deepEqual(await imp('financeUpdates.undo', undo), undone)
     assert.deepEqual(await imp('financeUpdates.post', request), results[0])
-    assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor, '20000')
+    assert.equal(await balance(), '20000')
     const manual = await api('transactions.create', { requestId: randomUUID(), type: 'expense', amountMinor: '800', sourceAccountId: account.accountId,
       categoryId: category.id, occurredLocalAt: '2026-09-02T12:00:00', timezoneOffsetMinutes: -480 })
     const refund = await api('transactions.create', { requestId: randomUUID(), type: 'refund', amountMinor: '300', destinationAccountId: account.accountId,
       originalTransactionId: manual.transactionId, occurredLocalAt: '2026-09-03T12:00:00', timezoneOffsetMinutes: -480 })
     assert.equal(refund.originalTransaction.transactionId, manual.transactionId)
-    assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor, '19500')
+    assert.equal(await balance(), '19500')
     assert.equal((await api('statistics.get', { month: '2026-09' })).summary.expenseMinor, '500')
     const abandoned = await prepareSyntheticUpdate(services, 2, 'SYNTHETIC-ABANDON')
     await imp('financeUpdates.abandon', { requestId: randomUUID(), updateId: abandoned.updateId, version: abandoned.appliedVersion })

@@ -45,7 +45,7 @@ test('V2 pages conserve hidden members; receipts stay immutable after posting; o
   try {
     await pool.execute("INSERT INTO catledger_users (uid, status) VALUES (?, 'active')", [uid])
     await pool.execute("INSERT INTO catledger_user_identities (uid, provider, subject_hash) VALUES (?, 'wechat-mini', ?)", [uid, subjectHash])
-    await pool.execute("INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency) VALUES (?, ?, 'wallet', 'asset', '合成分页账户', '合成分页账户', 'CNY')", [uid, accountId])
+    await pool.execute("INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency, snapshot_balance_minor, snapshot_source, snapshot_asof_at) VALUES (?, ?, 'wallet', 'asset', '合成分页账户', '合成分页账户', 'CNY', 0, 'user', CURRENT_TIMESTAMP(3))", [uid, accountId])
     const content = Buffer.from(['微信支付账单明细,,,,,,,,,,,', '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,订单号,商户单号,备注',
       ...Array.from({ length: 121 }, (_, i) => `2026-09-01 12:00:00,商户消费,合成商户,合成商品,支出,1.00,微信零钱,支付成功,SYNTHETIC-PAGE-${i},,,`)].join('\n'))
     const prepared = await service.prepareMany(context({ requestId: randomUUID(), files: [{ fileName: '合成分页.csv', size: content.length }] }))

@@ -10,6 +10,7 @@ function harness(row = { periodCount: 2, dueMinor: '120000' }) {
     async execute(sql, values) {
       calls.execute.push({ sql, values })
       if (/COUNT\(\*\) AS periodCount/u.test(sql)) return [[row], []]
+      if (/AS loanName/u.test(sql)) return [[], []]
       return [[{ uid: 'user-1' }], []]
     },
     async commit() { calls.commit += 1 },
@@ -24,7 +25,7 @@ const run = (h, data = { month: '2026-10' }) => h.service.dueThisMonth({ provide
 
 test('本月待还按用户和当月区间只读聚合', async () => {
   const h = harness({ periodCount: 2, dueMinor: '120000' })
-  assert.deepEqual(await run(h), { month: '2026-10', periodCount: 2, dueMinor: '120000' })
+  assert.deepEqual(await run(h), { month: '2026-10', periodCount: 2, dueMinor: '120000', items: [] })
   const aggregate = h.calls.execute.find(call => /COUNT\(\*\) AS periodCount/u.test(call.sql))
   assert.deepEqual(aggregate.values, ['user-1', '2026-10-01', '2026-11-01'], '按可信 uid 与当月区间取数')
   assert.ok(h.calls.query.some(sql => /READ ONLY/u.test(sql)), '只读事务')
@@ -44,7 +45,7 @@ test('本月待还只算当月未结清的期次，已还部分要扣掉', () =>
 
 test('没有待还时返回 0 而不是空值', async () => {
   const h = harness({ periodCount: null, dueMinor: null })
-  assert.deepEqual(await run(h), { month: '2026-10', periodCount: 0, dueMinor: '0' })
+  assert.deepEqual(await run(h), { month: '2026-10', periodCount: 0, dueMinor: '0', items: [] })
 })
 
 test('月份不合法时拒绝，不静默取错区间', async () => {

@@ -9,7 +9,8 @@ async function setup(lab) {
   const subject = 'recovery-fence-' + randomUUID(), objects = new Map()
   const services = localServices({ apiPool: lab.owner, importPool: lab.owner, subject, objects })
   const { uid } = await call(services.api, 'bootstrap')
-  const account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '微信零钱', type: 'wallet' })
+  const account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '微信零钱', type: 'wallet',
+    occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
   let update = await prepareSyntheticUpdate(services, 1, randomUUID())
   const issues = (await call(services.import, 'reviewIssues.list', { updateId: update.updateId, group: 'accounts', status: 'open' })).items
   assert.ok(issues.length, '同名钱包只是候选，版本栅栏夹具须先显式确认账户')

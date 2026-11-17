@@ -32,7 +32,8 @@ test('F01 合同认领依据身份与明确选择，不以同账户旧计划拦�
   await h.api('loans.archiveInstallment',{loanId:a.loanId,version:await version(h,a),archived:true,requestId:randomUUID()})
   const other=localServices({apiPool:h.apiPool,importPool:h.importPool,subject:'synthetic-f01-other'});await call(other.api,'bootstrap')
   await assert.rejects(call(other.api,'loans.configureCharges',{...h.authorization,loanId:a.loanId,version:1,contractId:state.contract.contractId,requestId:randomUUID()}),{publicCode:'NOT_FOUND'})
-  const account=await h.api('accounts.create',{type:'credit',name:'合成其他信用卡',requestId:randomUUID()})
+  const account=await h.api('accounts.create',{type:'credit',name:'合成其他信用卡',requestId:randomUUID(),
+    occurredLocalAt:'2026-04-30T12:00:00',timezoneOffsetMinutes:-480})
   await assert.rejects(h.create({accountId:account.accountId,chargeContractId:state.contract.contractId}),{publicCode:'NOT_FOUND'})
   const payload={...h.plan,accountId:h.accountId,chargeContractId:state.contract.contractId,requestId:randomUUID()}
   const created=await Promise.all([h.api('loans.create',payload),h.api('loans.create',payload)])

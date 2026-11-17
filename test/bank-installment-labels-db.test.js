@@ -128,11 +128,12 @@ test('银行分期摘要：真实解析、最小权限 MySQL、独立来源与 v
         assert.equal(typeof event.installment.groupKey, 'string')
       }
       const loan = (c, extra = {}) => c.api('loans.create', { ...plan, accountId: c.accountId, requestId: randomUUID(), ...extra })
-      async function unpaid(c, loanId) {
+      async function unpaid(c, loanId, anchorPeriod = 0) {
         const view = await c.api('loans.installments', { loanId })
-        assert.equal(view.summary.paidPeriods, 0)
+        // 账单锚点之前的期次按已到期事实展示为已还；锚点之后的期次仍待还。
+        assert.equal(view.summary.paidPeriods, anchorPeriod)
         assert.equal(view.items.length, 6)
-        assert.ok(view.items.every(item => !item.complete), '出账和关联不能确认已还')
+        assert.ok(view.items.filter(item => item.periodNumber > anchorPeriod).every(item => !item.complete), '出账和关联不能确认后续期次已还')
       }
 
       await t.test('两本金摘要保留计划名，两利息逐笔明确归属后入账，本金不伪造交易', async () => {
@@ -238,10 +239,10 @@ test('银行分期摘要：真实解析、最小权限 MySQL、独立来源与 v
       await t.test('无合同号的同额同一期独立来源不归一，关联与新建计划只影响明确选中的来源', async () => {
         const c = await context()
         const update = await prepare(c, [
-          { flow: 'SYNTHETIC-INDEPENDENT-P1', label: CASH_PRINCIPAL },
-          { flow: 'SYNTHETIC-INDEPENDENT-P2', label: CASH_PRINCIPAL },
-          { flow: 'SYNTHETIC-INDEPENDENT-I1', label: INTEREST, amount: '3.00' },
-          { flow: 'SYNTHETIC-INDEPENDENT-I2', label: INTEREST, amount: '3.00' }
+          { flow: 'SYNTHETIC-INDEPENDENT-P1', label: CASH_PRINCIPAL, summary: ' ' },
+          { flow: 'SYNTHETIC-INDEPENDENT-P2', label: CASH_PRINCIPAL, summary: ' ' },
+          { flow: 'SYNTHETIC-INDEPENDENT-I1', label: INTEREST, amount: '3.00', summary: ' ' },
+          { flow: 'SYNTHETIC-INDEPENDENT-I2', label: INTEREST, amount: '3.00', summary: ' ' }
         ])
         assert.equal((await events(c, update.updateId)).length, 4)
         await post(c, update.updateId)
@@ -260,12 +261,13 @@ test('银行分期摘要：真实解析、最小权限 MySQL、独立来源与 v
         assert.equal(linkedCost.linked, 1)
         await assert.rejects(c.api('loans.linkInstallmentSource', { requestId: randomUUID(), loanId: existing.loanId,
           version: linkedCost.version, itemId: costs[1].itemId }), { publicCode: 'LOAN_SOURCE_MISMATCH' })
-        const created = await loan(c, { sourceItemId: principals[1].itemId })
+        // 第二笔计划必须有独立名称，否则会被第一笔的合成计划指纹绑定视为同一计划。
+        const created = await loan(c, { name: '合成摘要分期二', sourceItemId: principals[1].itemId })
         assert.deepEqual((await sources(c)).map(row => row.itemId), [costs[1].itemId])
-        await unpaid(c, existing.loanId); await unpaid(c, created.loanId)
+        await unpaid(c, existing.loanId, 3); await unpaid(c, created.loanId, 3)
         assert.deepEqual(await ledger(c), before, '关联、拒绝错误合并及新建都不改真实账目')
         const [[bindings]] = await lab.owner.execute('SELECT COUNT(*) AS n FROM catledger_installment_bindings WHERE uid=?', [c.uid])
-        assert.equal(Number(bindings.n), 0, '没有合同编号不能建立自动绑定')
+        assert.equal(Number(bindings.n), 2, '两笔手动归属各写一条计划级合成绑定；没有合同编号仍不能写来源编号绑定')
       })
 
       await t.test('来源和请求结果按用户隔离，相同合成文件可由另一用户独立入账', async () => {

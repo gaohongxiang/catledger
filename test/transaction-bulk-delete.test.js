@@ -86,14 +86,14 @@ test('完整批量删除在隔离 MySQL 中保持整组原子性和幂等', { sk
       assert.equal(await live(rows), 0)
     })
 
-    await t.test('跨块现金收支按整组最终余额判断，不能按块误拒绝或分开提交', async () => {
+    await t.test('现金防透支已下线：跨块现金收支可分批删除并保持整组原子性', async () => {
       const cash = await account('cash', '0')
       const rows = await seed(240, i => i < 120 ? { type: 'income', sourceAccountId: null, destinationAccountId: cash, categoryId: income }
         : { sourceAccountId: cash })
       assert.equal(await balance(cash), '0')
-      await assert.rejects(api('transactions.deleteMany', request(rows.slice(0, 120))), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
-      assert.equal(await live(rows), 240)
-      assert.equal((await api('transactions.deleteMany', request(rows))).deletedCount, 240)
+      assert.equal((await api('transactions.deleteMany', request(rows.slice(0, 120)))).deletedCount, 120)
+      assert.equal(await live(rows), 120)
+      assert.equal((await api('transactions.deleteMany', request(rows.slice(120)))).deletedCount, 120)
       assert.equal(await balance(cash), '0'); assert.equal(await live(rows), 0)
     })
 

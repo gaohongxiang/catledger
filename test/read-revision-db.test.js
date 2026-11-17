@@ -67,7 +67,7 @@ test('两支写事务回滚与重放只推进一次；导入清理及post重放�
     const undo={requestId:randomUUID(),updateId,version:result.appliedVersion,previewToken:impact.previewToken}
     await call(svc.import,'financeUpdates.undo',undo);const undone=await revision()
     assert.ok(BigInt(undone)>BigInt(after));await call(svc.import,'financeUpdates.undo',undo);assert.equal(await revision(),undone)
-    assert.equal((await call(svc.api,'accounts.list')).accounts.find(x=>x.accountId===account.accountId).bookBalanceMinor,'10000')
+    assert.equal((await call(svc.api,'accounts.list')).accounts.find(x=>x.accountId===account.accountId).displayBalanceMinor,'10000')
     assert.equal((await call(svc.api,'bootstrap')).dataRevision,undone)
     assert.equal(user.uid,(await call(svc.api,'reads.validate')).uid)
   } finally {await db.close()}

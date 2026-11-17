@@ -145,7 +145,7 @@ test('当前状态裁决：无关账务允许提交，停用账户精确退回�
     for(const scenario of ['unrelated','archived','same-source'])await t.test(scenario,async()=>{
       const services=localServices({apiPool,importPool,subject:'current-state-'+randomUUID()}),api=(action,data)=>call(services.api,action,data)
       const {uid,categories}=await api('bootstrap'),categoryId=categories.find(row=>row.kind==='expense').id
-      const account=await api('accounts.create',{requestId:randomUUID(),name:'微信零钱',type:'wallet'}),prefix=randomUUID()
+      const account=await api('accounts.create',{requestId:randomUUID(),name:'微信零钱',type:'wallet',occurredLocalAt:'2026-09-01T00:00:00',timezoneOffsetMinutes:-480}),prefix=randomUUID()
       const prepared=await prepareSyntheticUpdate(services,2,prefix),{model}=await prepareLocal(services,prepared.updateId)
       confirmLocalAccount(model,account.accountId)
       for(const event of model.events.values())model.edit({eventId:event.eventId,editorVersion:1,fields:{categoryId,note:'保留核对'}})
@@ -180,7 +180,7 @@ test('历史退款额度被占用后整批退回，补充当前可退额并保�
   const lab=await isolatedMysql()
   try{
     const grants=require('../scripts/runtime-role-grants'),services=localServices({apiPool:await lab.role('api',grants.api),importPool:await lab.role('import',grants.importer),subject:'refund-current-'+randomUUID()}),api=(action,data)=>call(services.api,action,data)
-    const {uid,categories}=await api('bootstrap'),categoryId=categories.find(row=>row.kind==='expense').id,account=await api('accounts.create',{requestId:randomUUID(),name:'微信零钱',type:'wallet'})
+    const {uid,categories}=await api('bootstrap'),categoryId=categories.find(row=>row.kind==='expense').id,account=await api('accounts.create',{requestId:randomUUID(),name:'微信零钱',type:'wallet',occurredLocalAt:'2026-09-01T00:00:00',timezoneOffsetMinutes:-480})
     const original=await api('transactions.create',{requestId:randomUUID(),type:'expense',sourceAccountId:account.accountId,amountMinor:'10000',categoryId,occurredLocalAt:'2026-08-01T12:00:00',timezoneOffsetMinutes:-480})
     let update=await prepareSyntheticUpdate(services,2,randomUUID())
     const [event]= (await call(services.import,'economicEvents.list',{updateId:update.updateId})).items
@@ -251,7 +251,7 @@ test('v3 单事务故障注入：新账户、交易、退款、映射、清理�
     }})}}
     const services=localServices({apiPool,importPool,subject:'local-atomic-'+randomUUID()}),api=(action,data)=>call(services.api,action,data)
     const {uid,categories}=await api('bootstrap'),categoryId=categories.find(row=>row.kind==='expense').id
-    const debt=(await api('accounts.create',{requestId:randomUUID(),name:'合成负债',type:'other_liability'})).accountId
+    const debt=(await api('accounts.create',{requestId:randomUUID(),name:'合成负债',type:'other_liability',occurredLocalAt:'2026-01-01T00:00:00',timezoneOffsetMinutes:-480})).accountId
     const {plan,authorization}=require('./helpers/loan-charges')
     const loan=await api('loans.create',{...plan,requestId:randomUUID(),accountId:debt,baselinePrincipalMinor:'1080000',repaymentMinor:'98000',feeUpfrontMinor:'2000',installmentSetup:{...plan.installmentSetup,originalPrincipalMinor:'1080000',recordType:'bank_loan'}})
     await api('loans.configureCharges',{...authorization,requestId:randomUUID(),loanId:loan.loanId,version:loan.version,interestCategoryId:categoryId,feeCategoryId:categoryId,upfrontChargeDate:'2026-01-01'})
@@ -332,7 +332,8 @@ test('快照外历史退回：冷恢复后使用新请求提交，成功事务�
   const lab = await isolatedMysql()
   try {
     const grants = require('../scripts/runtime-role-grants'), services = localServices({ apiPool: await lab.role('api', grants.api), importPool: await lab.role('import', grants.importer) })
-    const user = await call(services.api, 'bootstrap'), account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '微信零钱', type: 'wallet' })
+    const user = await call(services.api, 'bootstrap'), account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '微信零钱', type: 'wallet',
+      occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
     const prepared = await prepareSyntheticUpdate(services, 2, randomUUID())
     const { snapshot } = await prepareLocal(services, prepared.updateId)
     const disk = require('./helpers/local-review').filesystem(); t.after(disk.cleanup)

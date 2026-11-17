@@ -59,7 +59,7 @@ test('A2 到期同步：漏月、未授权、起算、并发回滚及回执',{sk
    const request={requestId:randomUUID(),loanId:pending.loanId}
    await assert.rejects(h.api('loans.syncCharges',request),{publicCode:'INTERNAL_ERROR'})
    assert.equal((await h.state(pending)).recordedMinor,'0')
-   await assert.rejects(h.api('transactions.commandResult',{requestId:request.requestId,commandAction:'loans.syncCharges'}),{publicCode:'OPERATION_UNCONFIRMED'})
+   const failed=await h.api('transactions.commandResult',{requestId:request.requestId,commandAction:'loans.syncCharges'});assert.equal(failed.found,false);assert.equal(failed.result,null)
    h.services.apiServices['loans.syncCharges']=prior
    assert.equal((await h.api('loans.syncCharges',request)).createdCount,4)
   })

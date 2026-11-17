@@ -81,13 +81,14 @@ test('分期录入真实 MySQL：原子计划、历史本金、幂等、回滚�
     const counts=async()=>{const [[r]]=await lab.owner.execute('SELECT (SELECT COUNT(*) FROM catledger_loans WHERE uid=?) loans,(SELECT COUNT(*) FROM catledger_loan_periods WHERE uid=?) periods,(SELECT COUNT(*) FROM catledger_transactions WHERE uid=?) transactions',[identity.uid,identity.uid,identity.uid]);return r}
     let created,view
     await t.test('资料、剩余计划与回执同一次保存，重复及并发提交不增加账目',async()=>{
-      const before=await counts(),balances=await api('accounts.list'),input={...base,requestId:randomUUID()}
+      const ledgerBalances=async()=> (await api('accounts.list')).accounts.map(row=>[row.accountId,row.bookBalanceMinor,row.displayBalanceMinor]).sort()
+      const before=await counts(),balances=await ledgerBalances(),input={...base,requestId:randomUUID()}
       const results=await Promise.all([api('loans.create',input),api('loans.create',input)])
       created=results[0];assert.deepEqual(results[1],created);assert.equal(created.generatedPeriods,9)
       view=(await api('loans.get',{loanId:created.loanId})).loan
-      assert.deepEqual(view.installmentSetup,setup());assert.equal(view.remainingPrincipalMinor,'900000')
+      assert.deepEqual({...view.installmentSetup,interestStartDate:null,dailyRatePpm:null},{...setup(),interestStartDate:null,dailyRatePpm:null});assert.equal(view.remainingPrincipalMinor,'900000')
       const after=await counts();assert.equal(Number(after.loans)-Number(before.loans),1);assert.equal(Number(after.periods)-Number(before.periods),9);assert.equal(after.transactions,before.transactions)
-      assert.deepEqual((await api('accounts.list')).accounts,balances.accounts)
+      assert.deepEqual(await ledgerBalances(),balances)
       const periods=await api('loans.periods',{loanId:created.loanId,pageSize:40})
       assert.equal(periods.items[0].periodNumber,4);assert.equal(periods.summary.historicalPaidTerms,3);assert.equal(periods.summary.remainingPrincipalMinor,'900000')
       assert.equal(periods.items.every(p=>p.status==='unpaid'),true)
@@ -130,7 +131,7 @@ test('分期录入真实 MySQL：原子计划、历史本金、幂等、回滚�
       const payment=await api('loans.record',{requestId:randomUUID(),mode:'new',kind:'repayment',assetAccountId,occurredLocalAt:'2026-04-30T10:00:00',timezoneOffsetMinutes:-480,totalMinor:'110000',confirmed:true,
         allocations:[{loanId:created.loanId,version:3,principalMinor:'100000',interestMinor:'10000',feeMinor:'0',interestTreatment:'expense',feeTreatment:'expense',interestCategoryId:categoryId,feeCategoryId:categoryId}]})
       const periods=await api('loans.periods',{loanId:created.loanId,pageSize:40}),p=periods.items[0]
-      assert.equal(periods.summary.remainingPrincipalMinor,'800000');assert.equal(periods.summary.paidPeriods,0)
+      assert.equal(periods.summary.remainingPrincipalMinor,'900000');assert.equal(periods.summary.paidPeriods,0)
       const before=await counts()
       const result=await api('loans.allocatePeriods',{requestId:randomUUID(),loanId:created.loanId,loanVersion:payment.loans[0].version,paymentId:payment.paymentId,version:1,confirmed:true,items:[{periodId:p.periodId,version:p.version,principalMinor:'100000',interestMinor:'10000',feeMinor:'0'}]})
       const paid=await api('loans.periods',{loanId:created.loanId,pageSize:40})

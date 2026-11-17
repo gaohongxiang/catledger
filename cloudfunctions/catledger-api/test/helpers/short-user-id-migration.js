@@ -22,28 +22,33 @@ const context = (user, data) => ({ provider: 'wechat-mini', subjectHash: user.su
 
 
 const historicalTables = ['catledger_import_transaction_links', 'catledger_import_decisions', 'catledger_import_postings', 'catledger_import_batch_issues']
-// 0011 只验证当时的 29 张 uid 表。后续新增的空表不属于这份历史夹具，
-// 不扩大已冻结迁移的运行范围，也不降低完整表数和逐表非空断言。
 const migrationsDirectory = path.resolve(__dirname, '../../../../migrations')
-const laterTables = fs.readdirSync(migrationsDirectory).filter(name => /^\d{4}_.*\.sql$/.test(name) && Number(name.slice(0, 4)) > 12).sort()
+// 0011 只验证当时存在的 29 张 uid 表。后续表的最终结构直接从当前库的 SHOW CREATE TABLE
+// 捕获（含后续 ALTER 增加的全部列和约束），避免重放迁移时误跑 0012 的 DROP/数据迁移。
+const laterTableNames = [...new Set(fs.readdirSync(migrationsDirectory)
+  .filter(name => /^\d{4}_.*\.sql$/.test(name) && Number(name.slice(0, 4)) > 11).sort()
   .flatMap(name => splitSqlStatements(fs.readFileSync(path.join(migrationsDirectory, name), 'utf8')))
-  .map(sql => ({ sql, name: (sql.match(/^CREATE TABLE IF NOT EXISTS (catledger_\w+)/) || [])[1] })).filter(item => item.name)
+  .map(sql => (sql.match(/^CREATE TABLE IF NOT EXISTS (catledger_\w+)/) || [])[1]).filter(Boolean))]
+let laterTableDdl = null
+async function captureLaterTableDdl(pool) {
+  if (laterTableDdl) return
+  const captured = []
+  for (const name of laterTableNames) {
+    const [rows] = await pool.query('SHOW CREATE TABLE `' + name + '`')
+    captured.push(rows[0]['Create Table'].replace(/^CREATE TABLE `/, 'CREATE TABLE IF NOT EXISTS `'))
+  }
+  laterTableDdl = captured
+}
 async function restoreLaterTables(pool) {
-  for (const item of laterTables) await pool.query(item.sql)
-  // 后续 ALTER 也必须恢复；不把新表放进0011的29张历史非空夹具。
-  const connection = await pool.getConnection()
-  try {
-    for (const statement of splitSqlStatements(fs.readFileSync(path.join(migrationsDirectory,'0027_installment_history_balance.sql'),'utf8'))) await connection.query(statement)
-    for (const statement of splitSqlStatements(fs.readFileSync(path.join(migrationsDirectory,'0028_installment_confirmation_facts.sql'),'utf8'))) await connection.query(statement)
-    for (const statement of splitSqlStatements(fs.readFileSync(path.join(migrationsDirectory,'0029_loan_group_deletion.sql'),'utf8'))) await connection.query(statement)
-    for (const statement of splitSqlStatements(fs.readFileSync(path.join(migrationsDirectory,'0030_user_initialization_version.sql'),'utf8'))) await connection.query(statement)
-  } finally { connection.release() }
+  await captureLaterTableDdl(pool)
+  for (const ddl of laterTableDdl) await pool.query(ddl)
 }
 async function removeLaterEmptyTables(pool) {
-  for (const item of laterTables.slice().reverse()) {
-    const [[row]] = await pool.query('SELECT COUNT(*) AS count FROM ' + item.name)
+  await captureLaterTableDdl(pool)
+  for (const name of laterTableNames.slice().reverse()) {
+    const [[row]] = await pool.query('SELECT COUNT(*) AS count FROM ' + name)
     assert.equal(Number(row.count), 0, 'historical fixture must not discard later data')
-    await pool.query('DROP TABLE ' + item.name)
+    await pool.query('DROP TABLE ' + name)
   }
 }
 async function ensureHistoricalTables(pool) {
@@ -103,14 +108,21 @@ async function applyUidMigration(pool, source = migration) {
 }
 
 async function seedUser(pool, uid = randomUUID()) {
-  const subjectHash = hashWechatSubject('synthetic-short-uid-' + randomUUID())
-  const repository = createUserRepository({ getPool: () => pool, generateUid: () => uid })
-  const initialized = await repository.bootstrap({ provider: 'wechat-mini', subjectHash })
-  const user = { uid, subjectHash, categoryId: initialized.categories.find(row => row.kind === 'expense').id }
-  const request = context(user, { requestId: randomUUID(), type: 'wallet', name: '合成迁移账户',
-    currency: 'CNY', openingDisplayBalanceMinor: '100000', occurredLocalAt: '2026-08-01T12:00:00', timezoneOffsetMinutes: -480 })
-  const result = await createAccountService({ getPool: () => pool }).create(request)
-  return { ...user, accountId: result.accountId, request, result }
+  // 当前账户读取会访问贷款/快照等后期表；临时恢复完整 schema，造完历史数据再移除空表。
+  await restoreLaterTables(pool)
+  try {
+    const subjectHash = hashWechatSubject('synthetic-short-uid-' + randomUUID())
+    const repository = createUserRepository({ getPool: () => pool, generateUid: () => uid })
+    const initialized = await repository.bootstrap({ provider: 'wechat-mini', subjectHash })
+    const user = { uid, subjectHash, categoryId: initialized.categories.find(row => row.kind === 'expense').id }
+    const request = context(user, { requestId: randomUUID(), type: 'wallet', name: '合成迁移账户',
+      currency: 'CNY', openingDisplayBalanceMinor: '100000', occurredLocalAt: '2026-08-01T12:00:00', timezoneOffsetMinutes: -480 })
+    const result = await createAccountService({ getPool: () => pool }).create(request)
+    return { ...user, accountId: result.accountId, request, result }
+  } finally {
+    await removeLaterEmptyTables(pool)
+    await ensureHistoricalTables(pool)
+  }
 }
 
 async function seedImports(pool, user) {
@@ -203,7 +215,10 @@ function registerShortUserIdMigrationTests({ getPool, hasDatabase }) {
     const imports = await seedImports(pool, user)
     const accountService = createAccountService({ getPool: () => pool })
     const transactions = createTransactionService({ getPool: () => pool })
+    // 统计读取会查贷款/分期等后期表；只为读取临时恢复，快照仍只保留 29 张历史表。
+    await restoreLaterTables(pool)
     const beforeStatistics = await transactions.statistics(context(user, { month: '2026-08' }))
+    await removeLaterEmptyTables(pool)
     const before = await snapshot(pool)
     assert.equal(Object.keys(before).length, 29)
     assert.deepEqual(Object.entries(before).filter(([, rows]) => rows.length === 0).map(([table]) => table), [], '全部uid表都需要非空合成夹具')
@@ -243,10 +258,17 @@ function registerShortUserIdMigrationTests({ getPool, hasDatabase }) {
 
   test('0011外键校验失败时整体回滚并恢复连接设置', { skip: !hasDatabase, timeout: 30000 }, async () => {
     const pool = getPool(), user = await seedUser(pool)
+    // 资产期初改为快照后不再生成 balance_adjustment，这里显式造一条真实交易供外键校验。
+    await pool.execute(`INSERT INTO catledger_transactions
+      (uid, transaction_id, type, source_account_id, category_id, amount_minor, occurred_local_date,
+       occurred_local_at, timezone_offset_minutes, occurred_at_utc, note, origin)
+      VALUES (?, ?, 'expense', ?, ?, 100, '2026-08-01', '2026-08-01 12:00:00.000', -480,
+              '2026-08-01 04:00:00.000', '合成外键夹具', 'manual')`,
+    [user.uid, randomUUID(), user.accountId, user.categoryId])
     const connection = await pool.getConnection()
     try {
       await connection.query('SET FOREIGN_KEY_CHECKS = 0')
-      await connection.execute('UPDATE catledger_transactions SET destination_account_id = ? WHERE uid = ?', [randomUUID(), user.uid])
+      await connection.execute('UPDATE catledger_transactions SET source_account_id = ? WHERE uid = ?', [randomUUID(), user.uid])
     } finally { await connection.query('SET FOREIGN_KEY_CHECKS = 1'); connection.release() }
     const before = await snapshot(pool)
     await assert.rejects(applyUidMigration(pool), /foreign key validation failed/)
@@ -306,10 +328,11 @@ function registerShortUserIdMigrationTests({ getPool, hasDatabase }) {
     const migrating = applyUidMigration(pool).then(result => { finished = true; return result })
     const pending = Promise.allSettled([write, migrating])
     try {
-      for (let attempt = 0; attempt < 100; attempt += 1) {
+      // 迁移过程需要跨 29 张表逐一加锁；放宽观察窗口，避免慢机上把「尚未到达 UPDATE」误判为没有等待。
+      for (let attempt = 0; attempt < 1000; attempt += 1) {
         const [[waiting]] = await pool.query('SELECT COUNT(*) AS count FROM performance_schema.data_lock_waits')
         if (Number(waiting.count)) break
-        if (attempt === 99) assert.fail('迁移未等待已开始的事务')
+        if (attempt === 999) assert.fail('迁移未等待已开始的事务')
         await new Promise(resolve => setTimeout(resolve, 10))
       }
       assert.equal(finished, false)

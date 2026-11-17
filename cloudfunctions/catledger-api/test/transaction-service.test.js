@@ -64,7 +64,7 @@ test('所有收支统计只让已关联退款冲减支出', () => {
 })
 
 test('dashboard month trend covers the trailing six months across a year boundary', () => {
-  assert.deepEqual(monthSequence('2026-02'), [
+  assert.deepEqual(monthSequence('2026-02', 6), [
     '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02'
   ])
 })

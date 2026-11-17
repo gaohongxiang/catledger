@@ -29,7 +29,7 @@ test('A3 付款守恒及费用维护',{skip:!process.env.CATLEDGER_TEST_DB_HOST,
    const after=await amounts(),view=await h.api('loans.payment',{paymentId:paid.paymentId})
    assert.equal(after.asset-before.asset,-52000n);assert.equal(after.expenses,before.expenses)
    assert.equal(view.transactions.length,1);assert.equal(view.transactions[0].type,'transfer');assert.equal(view.transactions[0].amountMinor,'52000')
-   loan=await get(loan);assert.equal(loan.remainingPrincipalMinor,'550000')
+   loan=await get(loan);assert.equal(loan.remainingPrincipalMinor,'600000','未绑定具体期次的还款不改变逐期剩余本金')
    await assert.rejects(pay([selection(loan,fee)]),{publicCode:'LOAN_CHARGE_COVERAGE'})
    const fakeExpense={...selection(loan,null),interestTreatment:'expense',interestCategoryId:h.categoryId}
    await assert.rejects(pay([fakeExpense]),{publicCode:'LOAN_CHARGE_COVERAGE'})

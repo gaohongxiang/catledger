@@ -193,7 +193,8 @@ test('配对真实解析/handler/MySQL：范围、原子保存及整批入账', 
       const input = { requestId: randomUUID(), scopeToken: preview.scopeToken, selection: { mode: 'all_except', excludedPairKeys: [] } }
       const [a, b] = await Promise.all([c.resolve(input), c.resolve(input)])
       assert.deepEqual(a, b); assert.equal(a.pairing.savedCount, 100)
-      await c.api('accounts.create', { requestId: randomUUID(), name: '合成外部变化', type: 'cash' })
+      await c.api('accounts.create', { requestId: randomUUID(), name: '合成外部变化', type: 'cash',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
       await assert.rejects(c.resolve({ continuationToken: a.pairing.continuationToken }), { publicCode: 'STALE_VIEW' })
       assert.equal((await c.pairings()).total, 1)
       const other = await setup({ apiPool, importPool, count: 1 })
@@ -207,7 +208,8 @@ test('配对真实解析/handler/MySQL：范围、原子保存及整批入账', 
       const c = await setup({ apiPool, importPool, count: 12 })
       const preview = await c.pairings({ pageSize: 4 })
       assert.equal(preview.items.length, 4)
-      await c.api('accounts.create', { requestId: randomUUID(), name: '无关账本写入', type: 'cash' })
+      await c.api('accounts.create', { requestId: randomUUID(), name: '无关账本写入', type: 'cash',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
       const continued = await c.pairings({ pageSize: 4, cursor: preview.nextCursor })
       const fresh = await c.pairings({ pageSize: 8 })
       assert.deepEqual(continued.items.map(pair => pair.pairKey), fresh.items.slice(4).map(pair => pair.pairKey),

@@ -15,7 +15,8 @@ test('新增历史费用批量执行与既有计划逐项执行保持相同记�
         interestCategoryId: categories.find(c => c.systemKey === 'finance__interest').id,
         feeCategoryId: categories.find(c => c.systemKey === 'finance__service').id
       })
-      const before = (await h.api('accounts.list')).accounts
+      const ledgerBalances = async () => (await h.api('accounts.list')).accounts.map(row => [row.accountId, row.bookBalanceMinor, row.displayBalanceMinor]).sort()
+      const before = await ledgerBalances()
       const repayments = [{ periodNumber: 1, paid: true }, { periodNumber: 2, paid: false }, { periodNumber: 3, paid: true }, { periodNumber: 6, paid: true }]
       async function confirm(loan, selections) {
         const { loan: current } = await h.api('loans.get', { loanId: loan.loanId })
@@ -46,7 +47,7 @@ test('新增历史费用批量执行与既有计划逐项执行保持相同记�
       }
       await confirm(bulk, repayments)
       await confirm(planned, repayments)
-      assert.deepEqual((await h.api('accounts.list')).accounts, before)
+      assert.deepEqual(await ledgerBalances(), before)
       const added = await facts(bulk), existing = await facts(planned)
       assert.equal(added.rows.length, 6)
       assert.deepEqual(added.rows, existing.rows)
@@ -59,7 +60,7 @@ test('新增历史费用批量执行与既有计划逐项执行保持相同记�
       for (const loan of [bulk, planned]) await confirm(loan, [{ periodNumber: 3, paid: false }])
       assert.deepEqual((await facts(bulk)).rows, (await facts(planned)).rows)
       assert.equal((await facts(bulk)).rows.length, 4)
-      assert.deepEqual((await h.api('accounts.list')).accounts, before)
+      assert.deepEqual(await ledgerBalances(), before)
       for (const loan of [bulk, planned]) assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, '500000')
       const [removed] = await h.owner.execute(`SELECT type,COUNT(*) AS count FROM catledger_transactions
         WHERE uid=? AND deleted_at IS NOT NULL AND creation_provenance_json->>'$.loanIds[0]' IN (?,?) GROUP BY type`, [h.uid, bulk.loanId, planned.loanId])
@@ -71,9 +72,10 @@ test('600期同时补息费仍在同一原子保存内有界写入1200组费用'
   { skip: !process.env.CATLEDGER_TEST_DB_HOST, timeout: 120000 }, async t => {
     const h = await chargeLab()
     try {
-      const loan = await h.create({ scheduleTerms: 600, baselinePrincipalMinor: '0', feePerTermMinor: '1000',
+      const loan = await h.create({ scheduleTerms: 600, baselinePrincipalMinor: '30000000', feePerTermMinor: '1000',
         installmentSetup: { ...h.plan.installmentSetup, originalPrincipalMinor: '30000000', historicalPaidTerms: 600 } })
-      const before = (await h.api('accounts.list')).accounts
+      const ledgerBalances = async () => (await h.api('accounts.list')).accounts.map(row => [row.accountId, row.bookBalanceMinor, row.displayBalanceMinor]).sort()
+      const before = await ledgerBalances()
       const input = { requestId: randomUUID(), loanId: loan.loanId, version: 1,
         repayments: Array.from({ length: 600 }, (_, index) => ({ periodNumber: index + 1, paid: true })) }
       const start = h.metrics()
@@ -82,7 +84,7 @@ test('600期同时补息费仍在同一原子保存内有界写入1200组费用'
       t.diagnostic(JSON.stringify({ name: 'save-600-interest-and-fee', sql, charges: 1200 }))
       assert.ok(sql <= 100, '息费双项的600期保存也必须有界批量写入')
       assert.deepEqual(await h.api('loans.confirmInstallments', input), result)
-      assert.deepEqual((await h.api('accounts.list')).accounts, before)
+      assert.deepEqual(await ledgerBalances(), before)
       const state = await h.state(loan)
       assert.equal(state.totalCharges, 1200)
       assert.equal(state.recordedMinor, '1800000')

@@ -55,7 +55,7 @@ test('完整私有导出：隔离、宽 Unicode 分段、分页并发失效和�
   assert.ok(fee)
   await api('loans.record',{requestId:randomUUID(),mode:'new',kind:'repayment',assetAccountId:asset,totalMinor:'1100',occurredLocalAt:'2026-09-04T12:00:00',timezoneOffsetMinutes:-480,confirmed:true,allocations:[{loanId:chargeLoan.loanId,version:chargeView.loanVersion,principalMinor:'1000',interestMinor:'0',feeMinor:'100',interestTreatment:'expense',feeTreatment:'accrued',chargeAllocations:[{chargeId:fee.chargeId,component:'fee',amountMinor:'100'}]}]})
   const historyDebt=await account('credit','600000','合成历史分期')
-  const historical=await api('loans.create',{...require('./helpers/loan-charges').plan,requestId:randomUUID(),accountId:historyDebt,baselinePrincipalMinor:'500000',repayments:[{periodNumber:1,paid:true},{periodNumber:2,paid:true}]})
+  const historical=await api('loans.create',{...require('./helpers/loan-charges').plan,requestId:randomUUID(),accountId:historyDebt,baselinePrincipalMinor:'600000',repayments:[{periodNumber:1,paid:true},{periodNumber:2,paid:true}]})
   assert.ok((await api('loans.chargePlan',{loanId:historical.loanId})).items.every(c=>c.balanceAdjustmentId))
   const historyView=await api('loans.installment',{loanId:historical.loanId,periodNumber:1})
   const historyFee=(await api('loans.chargePlan',{loanId:historical.loanId})).items.find(c=>c.periodNumber===1)
@@ -68,7 +68,7 @@ test('完整私有导出：隔离、宽 Unicode 分段、分页并发失效和�
       chargeAllocations:[{chargeId:historyFee.chargeId,component:'interest',amountMinor:'2000'}]}]})
   // 整组删除的创建归属、删除快照、失效收费标记也必须可完整导出和恢复。
   const removedDebt=await account('credit','600000','合成已删除分期')
-  const removedLoan=await api('loans.create',{...require('./helpers/loan-charges').plan,baselinePrincipalMinor:'550000',accountId:removedDebt,requestId:randomUUID(),repayments:[{periodNumber:1,paid:true}]})
+  const removedLoan=await api('loans.create',{...require('./helpers/loan-charges').plan,baselinePrincipalMinor:'600000',accountId:removedDebt,requestId:randomUUID(),repayments:[{periodNumber:1,paid:true}]})
   const removal=await api('loans.deleteImpact',{loanId:removedLoan.loanId,version:removedLoan.version})
   await api('loans.delete',{loanId:removedLoan.loanId,version:removedLoan.version,requestId:randomUUID(),confirmed:true,previewToken:removal.previewToken})
   // 可靠银行/平台来源的人工决定必须连同原身份与操作依据恢复，不能只验证新表为空。
@@ -127,10 +127,11 @@ test('完整私有导出：隔离、宽 Unicode 分段、分页并发失效和�
     assert.ok(records.some(r=>r.table===table&&BigInt(r.row[column])>0n),column+' must contain real confirmation facts')
   await t.test('清单覆盖当前全部业务表与业务列，导出逐行等于原库',async()=>{
    const [tables]=await source.owner.query('SELECT DISTINCT TABLE_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME=\'uid\'')
-   assert.deepEqual(tables.map(t=>t.name).filter(n=>!['catledger_users','catledger_user_identities','catledger_data_exports'].includes(n)).sort(),manifest.map(t=>t.name).sort())
+   // 账户类型迁移日志是服务端内部审计，不属于用户私有账本导出。
+   assert.deepEqual(tables.map(t=>t.name).filter(n=>!['catledger_users','catledger_user_identities','catledger_data_exports','catledger_account_type_migration_log'].includes(n)).sort(),manifest.map(t=>t.name).sort())
    for(const table of manifest){
     const [columns]=await source.owner.query('SELECT COLUMN_NAME AS name,EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION',[table.name])
-    assert.deepEqual(table.columns,columns.filter(c=>c.name!=='uid'&&!/VIRTUAL GENERATED|STORED GENERATED/.test(c.extra)&&!maintenanceColumns[table.name]?.has(c.name)).map(c=>c.name))
+    assert.deepEqual(table.columns.slice().sort(),columns.filter(c=>c.name!=='uid'&&!/VIRTUAL GENERATED|STORED GENERATED/.test(c.extra)&&!maintenanceColumns[table.name]?.has(c.name)).map(c=>c.name).sort())
     const [original]=await source.owner.execute(`SELECT ${table.columns.join(',')} FROM ${table.name} WHERE uid=? ORDER BY ${table.keys.join(',')}`,[uid])
     assert.deepEqual(records.filter(r=>r.table===table.name).map(r=>r.row),original.map(r=>({...r})))
    }

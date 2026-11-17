@@ -22,9 +22,11 @@ test('真实 MySQL 原请求只读核实、不同用户拒绝、单连接池重�
     await assert.rejects(call(svc.api, 'transactions.create', { ...data, amountMinor: '200' }), { publicCode: 'IDEMPOTENCY_CONFLICT' })
     const other = localServices({ apiPool: lab.owner, importPool: lab.owner, subject: 'synthetic-recovery-other' })
     await call(other.api, 'bootstrap')
-    for (const service of [svc.api, other.api]) await assert.rejects(call(service, 'transactions.commandResult', {
-      requestId: data.requestId, commandAction: 'transactions.delete' }), { publicCode: 'OPERATION_UNCONFIRMED' })
-    await assert.rejects(call(other.api, 'transactions.commandResult', { requestId: data.requestId, commandAction: 'transactions.create' }), { publicCode: 'OPERATION_UNCONFIRMED' })
+    await assert.rejects(call(svc.api, 'transactions.commandResult', { requestId: data.requestId, commandAction: 'transactions.delete' }), { publicCode: 'OPERATION_UNCONFIRMED' })
+    const otherMissing = await call(other.api, 'transactions.commandResult', { requestId: data.requestId, commandAction: 'transactions.delete' })
+    assert.equal(otherMissing.found, false); assert.equal(otherMissing.result, null)
+    const foreign = await call(other.api, 'transactions.commandResult', { requestId: data.requestId, commandAction: 'transactions.create' })
+    assert.equal(foreign.found, false); assert.equal(foreign.result, null)
     const [[rows]] = await lab.owner.execute("SELECT COUNT(*) AS count, SUM(amount_minor) AS amount FROM catledger_transactions WHERE uid=? AND type='expense' AND deleted_at IS NULL", [user.uid])
     assert.equal(Number(rows.count), 1); assert.equal(String(rows.amount), '100')
   } finally { await one.end(); await lab.close() }

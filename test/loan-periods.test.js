@@ -33,7 +33,7 @@ test('确认期次与实际付款分开：部分/跨期、修订、撤销、并�
    await allocate([{periodId:p1.periodId,version:1,principalMinor:'20000',interestMinor:'4500',feeMinor:'500'}])
    assert.deepEqual(await totals(),before)
    const view=await plans();assert.equal(view.items[0].status,'partial');assert.equal(view.summary.unpaidPrincipalMinor,'60000')
-   assert.equal(view.summary.remainingPrincipalMinor,'0');assert.equal(view.summary.principalGapMinor,'60000')
+   assert.equal(view.summary.remainingPrincipalMinor,'60000');assert.equal(view.summary.principalGapMinor,undefined)
    const a=await api('loans.planAllocation',{loanId,paymentId:payment.paymentId});assert.equal(a.unallocated.principalMinor,'60000');assert.equal(a.items.length,1)
    await assert.rejects(allocate([{periodId:p1.periodId,version:view.items[0].version,principalMinor:'40001',interestMinor:'9000',feeMinor:'1000'}]),{publicCode:'LOAN_PLAN_OVERALLOCATED'})
    await assert.rejects(save({...fields(1),periodId:p1.periodId,version:view.items[0].version,principalMinor:'19999'}),{publicCode:'LOAN_PLAN_OVERALLOCATED'})

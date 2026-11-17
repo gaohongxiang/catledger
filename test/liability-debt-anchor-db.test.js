@@ -20,8 +20,11 @@ test('未来分期欠款用账单锚点作边界：锚点及之前不计，之�
     await db.owner.execute('UPDATE catledger_accounts SET statement_due_minor=?,statement_due_date=? WHERE uid=? AND account_id=?',
       ['100000', '2026-09-02', uid, account.accountId])
     const loanId = randomUUID()
-    await db.owner.execute('INSERT INTO catledger_loans (uid,loan_id,account_id,name,kind,baseline_principal_minor,baseline_date,version) VALUES (?,?,?,?,?,?,?,1)',
-      [uid, loanId, account.accountId, '锚点分期', 'installment', '600000', '2026-08-01'])
+    await db.owner.execute(`INSERT INTO catledger_loans (uid,loan_id,account_id,name,kind,baseline_principal_minor,baseline_date,
+      schedule_method,schedule_terms,measurement_kind,repayment_minor,first_payment_date,principal_rounding,installment_setup_json,version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+      [uid, loanId, account.accountId, '锚点分期', 'installment', '600000', '2026-08-01', 'flat', 12, 'repayment', '50000', '2026-01-13', 'yuan',
+        JSON.stringify({ schema: 1, originalPrincipalMinor: '600000', historicalPaidTerms: 8, recordType: 'credit_card', customRecordType: '', discountKind: null, discountValue: null })])
     // 期次 8..12，每期本金50000 利息0（含手续费0）。注意：期次8、9 的 due_date 都 <= 2026-09-02。
     for (const n of [8, 9, 10, 11, 12]) {
       await db.owner.execute('INSERT INTO catledger_loan_periods (uid,period_id,loan_id,period_number,due_date,principal_minor,interest_minor,fee_minor,cancelled,version) VALUES (?,?,?,?,?,?,?,?,0,1)',
@@ -29,10 +32,10 @@ test('未来分期欠款用账单锚点作边界：锚点及之前不计，之�
     }
     const find = async () => (await api('accounts.list')).accounts.find(a => a.accountId === account.accountId)
 
-    await t.test('无账单来源时按到期还款日算：期次8、9(<=9/2)不算，10、11、12算', async () => {
+    await t.test('无账单来源时按已确认进度算：1～8期已还，9～12期计入', async () => {
       const a = await find()
-      // 未来期次：10、11、12 各 50000 = 150000；账单本期应还 100000 → 总欠款 250000
-      assert.equal(a.debtMinor, '250000')
+      // 已还到第8期 → 未来期次 9、10、11、12 各 50000 = 200000；账单本期应还 100000 → 总欠款 300000
+      assert.equal(a.debtMinor, '300000')
     })
 
     await t.test('关联账单来源(最早期次=8)后，只算第9期及之后(锚点之后)', async () => {

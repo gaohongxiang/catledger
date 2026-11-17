@@ -113,7 +113,8 @@ test('共享新建草稿真实MySQL：创建者外部、可信成员、整批回
 
       await t.test('先选已有再联合新建的reuse-before-create最终决定可完整入账', async () => {
         const c = await context(), issueIds = [...c.issueIds].sort()
-        const accountId = (await c.api('accounts.create', { requestId: randomUUID(), name: '合成先选账户', type: 'bank' })).accountId
+        const accountId = (await c.api('accounts.create', { requestId: randomUUID(), name: '合成先选账户', type: 'bank',
+          occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
         c.session.model.accounts.set(accountId, { accountId, name: '合成先选账户', type: 'bank', nature: 'asset', currency: 'CNY' })
         c.session.call('reviewIssues.resolveAccountMappings', { requestId: randomUUID(), decisions: [{ issueId: issueIds[1], decision: 'apply_fields', fields: { mappingAccountId: accountId } }] })
         const group = c.session.confirmAccountGroup({ issueIds, decision: create('合成后建共享账户') }).accountGroups[0]

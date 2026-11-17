@@ -7,105 +7,110 @@
       "sqlCount": 77,
       "sqlOrderHash": "b587a8f8fb9763a883a1be3af7341620befcd509a810d94a283870412507cd1c",
       "responseBytes": 975,
-      "resultHash": "4dc7edd487869824dd947e702b146fe95d450a4e2dcad1eabae44e3fe9c1dccc"
+      "resultHash": "4166398f1fba5e496107a8c3af47a921468b606e9f1d2e7c7b50c16ad093880f"
     },
     {
       "name": "map-accounts",
       "sqlCount": 42,
       "sqlOrderHash": "f1e42334854e781501dccd1b2d8d6f97ddc2da6faf77423a641717978ddb38ee",
       "responseBytes": 988,
-      "resultHash": "3196afb135b1db59c611a9250a5030463a21d5a6604e1fa3f19a1dd9722cf51e"
+      "resultHash": "96119c135dce647b85ddf6e72847a72e0159f03aaa64566c85cd4a56c75e9a12"
     },
     {
       "name": "map-replay",
       "sqlCount": 10,
       "sqlOrderHash": "fdda5ff0a44ac8ddf89a39f5223f7ff02351c2110a5bc29b114520f1beb76e64",
       "responseBytes": 988,
-      "resultHash": "bc1d81340292348c9894da90c202e6c099fbbc3cb86a2f4dd3bd504cdc78a8ac"
+      "resultHash": "27a3a1ad67c918ab3d4fc1fc21e7aedee3067d28c85e9267b28b4a8bfdd6a37b"
     },
     {
       "name": "refresh-no-candidates",
       "sqlCount": 17,
       "sqlOrderHash": "552bd8ac4e319fda254272839139fd24ef5100fc59bd50aa7aaed8b73bf2b634",
       "responseBytes": 986,
-      "resultHash": "ff736e5cb23f0b6e4f1cb07b6d82df32283abfa22f7326f61bbee7454593c78e"
+      "resultHash": "20c9e4b0a25ba6b3fbefc25e5a9e4ed073ae772c541e96a44e138dd4f599687b"
     },
     {
       "name": "refresh-again",
       "sqlCount": 17,
       "sqlOrderHash": "552bd8ac4e319fda254272839139fd24ef5100fc59bd50aa7aaed8b73bf2b634",
       "responseBytes": 986,
-      "resultHash": "d05d95b1deada99a696d518c0b7d7e4eb1b080baf9dd53370c40e51bc2cfad25"
+      "resultHash": "6c4903aec546e275a47dc565351fe0c0b3993e4190c18a95d8fc3d90f522ec21"
     },
     {
       "name": "summary",
       "sqlCount": 18,
       "sqlOrderHash": "fb33438b3dcfdedddfeaa0059de714f2740767daa365fda8ffef75ae710d3d4c",
-      "responseBytes": 3300,
-      "resultHash": "803b7105c2764af1a46da28d947ea1662cf8299af95006e99eec256c41e57b7f"
+      "responseBytes": 3501,
+      "resultHash": "2d2d769799791e9a0755e68dffdbddab0915e79752b442369a44566f09dc58d8"
     },
     {
       "name": "event-page",
       "sqlCount": 9,
       "sqlOrderHash": "c41aef5474e807cb4bc71ee143db718b0b6bae7b3c36b7d9f0ed2d6aa9605464",
       "responseBytes": 3405,
-      "resultHash": "7927b3fdf5e91ecf71ea3caacf1d7e351a51f1685a261c6058ed6c88bcc181ab"
+      "resultHash": "a655314aab9acb022abec1ab975c7828877269cf82fd39f4c7b422af995b5b42"
     },
     {
       "name": "post",
-      "sqlCount": 59,
-      "sqlOrderHash": "175a0232f9f6a431d3c41168172832a66d8735f2d8d50f530b9c48328afff5b4",
+      "sqlCount": 60,
+      "sqlOrderHash": "e265c41a98c589a183b8e24c806038d6e38258181242d7b7ebfe04b04fd5c246",
       "responseBytes": 1024,
-      "resultHash": "397018c7eb1d2f498ac803c1a4fd8cdc1bf332bbe96a39cc8d819bae3d82b634"
+      "resultHash": "9b5b58d3ddce475c9390ffe54308a7f525a3aedf052169766727d2bda1071e80"
     },
     {
       "name": "post-replay",
       "sqlCount": 24,
       "sqlOrderHash": "53c59c17c186e7bb2f888e1192546aeb926ea98e322ce49ac2495807bde14846",
       "responseBytes": 1024,
-      "resultHash": "f68d8d9c726f941e7b49bb5ee383b16a7f650db6c646ca5afe5c5a2f537a7fc4"
+      "resultHash": "a64b0f8f3057b91273a3021480d63ab9b906098056b7aa8bb416b50b21e21725"
     },
     {
       "name": "prepare-history",
       "sqlCount": 90,
       "sqlOrderHash": "1dd6c8ceb5fd4bd574d663baf3beceae842053b2d743dcb4048f8c20e50cf650",
       "responseBytes": 975,
-      "resultHash": "644f933f43109e9236523b5459b3333cdc32fff9c64d10bb2ca8584c27420149"
+      "resultHash": "1b06de63892ff415784d0bfaeb63fb03afa30528c2bab27c4fc511a436afc07b"
     },
     {
       "name": "map-history-accounts",
       "sqlCount": 53,
       "sqlOrderHash": "f5464ce43b8b84f070cb4a581290cb9355dbcffe7729c9e7d964bec6d8872d5b",
       "responseBytes": 988,
-      "resultHash": "242803d56966f8e19c6e47f3c15d859d42171d55813577121b5f16cf8bdad307"
+      "resultHash": "83712f0eb2ca1f99035692a18e5b3df1c3dd699ea08b6b4a8b2652a2f5b1c2d2"
     },
     {
       "name": "category-fields",
       "sqlCount": 43,
       "sqlOrderHash": "bf2b04986122c290c819183192c11725e5755679a19f74e9e0674a37dbce8fb3",
       "responseBytes": 973,
-      "resultHash": "a50c7acc12fbbcc8aab78bdb06b096638267956d89d091cf809202f95446610c"
+      "resultHash": "6446840375b580f7207cb1305bcde8d3bc52359508dcae574e8d98cbf9c44c15"
     },
     {
       "name": "history-distinct",
       "sqlCount": 30,
       "sqlOrderHash": "74299c34ef90bd70898500ad2a3a0224aa1e30d4d41e9c102129e29ad7d79a60",
       "responseBytes": 973,
-      "resultHash": "5100d50b07697ca49d8c8aaee90c0d84471ebfde1f1511e5e7531ca76a0f1042"
+      "resultHash": "43850f48623bb3df7c5430641fe6f9e6ce54c9b4052c36be48b9225494f1c171"
     },
     {
       "name": "post-distinct",
-      "sqlCount": 61,
-      "sqlOrderHash": "25097650efce28ee3328fda2a7dc1ec052da2bafb61cce79cc1fd1c6bcbb9e4a",
+      "sqlCount": 62,
+      "sqlOrderHash": "5feb3b8ae53c168c32114c26f87748ea4b22db8704ac9555f94e48c5c0ddca37",
       "responseBytes": 1024,
-      "resultHash": "32dd6ac5756690ac34e547fdd8084157215a7b5515b6f06a10a783bf107326a4"
+      "resultHash": "593cc497d4affadf1ba69c4501d8ab55345fdc9538fa6b60e0014276b0e66d5f"
     }
   ],
   "graph": [
     {
+      "table": "catledger_account_type_migration_log",
+      "rows": 0,
+      "hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
       "table": "catledger_accounts",
       "rows": 1,
-      "hash": "3b904416becc3537d6430e4dac9e6f71cb223c6cd635972d60f08a3032ea4161"
+      "hash": "8c2623ac2ee25589ce11688412830db021047acc40d825785303e01d06e6aca9"
     },
     {
       "table": "catledger_bank_channel_decisions",
@@ -114,8 +119,8 @@
     },
     {
       "table": "catledger_categories",
-      "rows": 72,
-      "hash": "52ca2e5ef3877682b23ab772c1527f531ba9881ec9e600b0e45d302df9d07f69"
+      "rows": 76,
+      "hash": "bb2ab19a994a53d95edf1af1cf9658e3ae07cf5f8d9507eb346b98d5a90ec229"
     },
     {
       "table": "catledger_data_exports",
@@ -130,22 +135,22 @@
     {
       "table": "catledger_economic_event_transactions",
       "rows": 4,
-      "hash": "a662b9ec4db09d04d6c02464e8b149e9ecce3a24fb85f8dc430aa5c626347dd7"
+      "hash": "4eae71f5144795b58ebf98fd7f9c8818e6775647e957004cf1978a7f7e26c512"
     },
     {
       "table": "catledger_economic_events",
       "rows": 4,
-      "hash": "fe4f50306e2bd7a1ed9a9da577447989b6657c00212621fcccb59013bbeb41b2"
+      "hash": "9cc4c5328bc176c4164a25425f2fc4a604ceb067df79e0aba4439940b6d982ca"
     },
     {
       "table": "catledger_event_evidence",
       "rows": 4,
-      "hash": "7ee55da5b2863d9e19ba745de75fa34aee8d2c9ffd13c6b2e8f7070d294a3257"
+      "hash": "9e6800fa1b1b927515608f89c2296e0f202dbf86cfcf8375991482ac88dcacde"
     },
     {
       "table": "catledger_finance_actions",
       "rows": 10,
-      "hash": "f1840767f76caa8c9181342579046b884cc569349a158ece54925b76a2af3396"
+      "hash": "de40c3ebc06250e0bdec9df224fe211cc2831d63e09eaa83179ee7834f56b992"
     },
     {
       "table": "catledger_finance_update_account_drafts",
@@ -155,22 +160,22 @@
     {
       "table": "catledger_finance_update_account_mapping_drafts",
       "rows": 3,
-      "hash": "adedb52021933a4df15d64ba5ebe04c401276bf6c92ef88e5c1d7688e270331d"
+      "hash": "6bb865f97f9f0914e44f489fdfb3d796f2942e64d7c43f63facf27f150436858"
     },
     {
       "table": "catledger_finance_update_postings",
       "rows": 2,
-      "hash": "0dc0c5fc63db9eb8f82320c8644711414b55da719d0544e6e6ee782a7c941c81"
+      "hash": "16eaa4428009fdbed58b3670710cff5b27cf2962671bb96e23ba51d97b065f39"
     },
     {
       "table": "catledger_finance_update_sources",
       "rows": 2,
-      "hash": "728149cc3ca273dd9b9378616675d39358a7b0050a25c01bc68c907d287b01b4"
+      "hash": "9799fd179da3a1aa94dbb8f7cc22780e7b53a66d9d5fe6e5a288dbd395b75ae7"
     },
     {
       "table": "catledger_finance_updates",
       "rows": 2,
-      "hash": "f9a40d3f9887f7144e56b8460869e503ed9869d73564a7a185295a37e1e682e3"
+      "hash": "daaf1eee747ff55f94c23d37d5ef94532768cd1cd9792c6f42a98c873d0462a7"
     },
     {
       "table": "catledger_import_account_mappings",
@@ -180,7 +185,7 @@
     {
       "table": "catledger_import_batches",
       "rows": 2,
-      "hash": "5f1101b2d6d45bbb38fbf811ced332a41724014c18b8006d64ece5fb61a90f12"
+      "hash": "dfa7902a42c895bf6402ad458479fbaaf0f9bdf6d076d711acf1e7e1c011ec68"
     },
     {
       "table": "catledger_import_category_mappings",
@@ -190,7 +195,7 @@
     {
       "table": "catledger_import_files",
       "rows": 2,
-      "hash": "dff888e1f3b441e19809ca88d0ecc9b21cc1e68357e7090eef25fcf51d281c78"
+      "hash": "372e61b6f9f1e5f4e0165847bbe8375ed3abc077a0eee53bcf05fd07bd729e2d"
     },
     {
       "table": "catledger_import_review_chunks",
@@ -205,12 +210,12 @@
     {
       "table": "catledger_import_rows",
       "rows": 4,
-      "hash": "ea9f2720c8e69ba0398bf7a2f8e5174bc1532d5347c847ee3dceb3ca0eec72d7"
+      "hash": "101c06b7c494fa33749d05c4fa54a907d21a82c724a828d0e1e1a62d02ba8bff"
     },
     {
       "table": "catledger_import_source_profiles",
       "rows": 2,
-      "hash": "54136b36247c9eebfa3e2f7593d1dd72b000baab46f0e3d4d9d2bea413d9cc0e"
+      "hash": "cb9dd0336497d39e5d870bdb28606375e82c9116052a73d2db571a894dc007ab"
     },
     {
       "table": "catledger_installment_bindings",
@@ -305,27 +310,27 @@
     {
       "table": "catledger_mutation_receipts",
       "rows": 18,
-      "hash": "c68cc7614a57349d00b91270417817b372276bcd0cb780c3f211b028744df4db"
+      "hash": "43488348c3220245d4a500c8b6486b1f4baa9bce27d1396b7b86602a251c05fa"
     },
     {
       "table": "catledger_review_issue_members",
       "rows": 12,
-      "hash": "847a8048bb5f3c71cc800795e41c24bafd68645f67487e214bb606ca58c58c99"
+      "hash": "e68dddc6372184b012f1520fce6ab8d6e2266e1ea1b9aeb196622d37e7152c40"
     },
     {
       "table": "catledger_review_issues",
       "rows": 7,
-      "hash": "1b04d9237f88438b4ee7906f0571a210e7e8ef1bf401b0fa09019f9be4082f2b"
+      "hash": "c1744ef5bdd6e64baca7a476ec63298e0c1da1d09fc0132dd93f6eb42ffd170a"
     },
     {
       "table": "catledger_source_identities",
       "rows": 4,
-      "hash": "2b9da8d1512e364248c589380ec7dd4c1e39d9a29473946ae78fdcafead19429"
+      "hash": "c52d6d31f7d8fcac3bcd41f03f81a751a7f5f7b7a7f39d5c8ce5d5f848f43a7c"
     },
     {
       "table": "catledger_transactions",
-      "rows": 5,
-      "hash": "b272cec0129384c5f7ea17528995cacaf265bb572bed236ebb3906e4f1b64f90"
+      "rows": 4,
+      "hash": "4b94c19b7f9e731fab4bdcd6e568808bf3f4bb10fad0e01f14c85735a0a0bb0d"
     },
     {
       "table": "catledger_user_identities",
@@ -335,7 +340,7 @@
     {
       "table": "catledger_users",
       "rows": 1,
-      "hash": "9973da171d621347b715a18b118302619b582a0c67c29453a78945254b19dde2"
+      "hash": "7d79874ba0046e11b9f7da617a98c8fac2f90e0f7cc4f3b63d5bf14f2f7206eb"
     }
   ]
 }

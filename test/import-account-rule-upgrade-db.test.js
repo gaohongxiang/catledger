@@ -14,7 +14,8 @@ async function setup(lab, mode, apiPool, importPool) {
   const services = localServices({ apiPool, importPool, subject: 'rule-upgrade-' + randomUUID() })
   const { uid } = await call(services.api, 'bootstrap')
   const accounts = []
-  for (const name of ['合成信用账户甲', '合成信用账户乙']) accounts.push(await call(services.api, 'accounts.create', { requestId: randomUUID(), name, type: 'credit' }))
+  for (const name of ['合成信用账户甲', '合成信用账户乙']) accounts.push(await call(services.api, 'accounts.create', {
+    requestId: randomUUID(), name, type: 'credit', occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 }))
   const content = Buffer.from(['支付宝(中国)网络技术有限公司 电子客户回单,,,,,,,,,,,',
     '交易时间,交易分类,交易对方,商品说明,金额,收/支,收/付款方式,交易状态,备注,交易订单号,订单号,商家订单号',
     ...['花呗', '江苏银行信用购'].map((method, index) => `2026-09-01 12:00:00,日用百货,合成商户,合成消费,1.00,支出,${method},交易成功,,RULE-${index},,`)].join('\n'))
@@ -136,7 +137,8 @@ test('v34账户族升级保留证据和人工决定，冲突转核对，旧快�
     await t.test('同一事件多个付款角色合并到一个账户事项后可保存和修改', async () => {
       const services = localServices({ apiPool, importPool, subject: 'multi-member-' + randomUUID() })
       const { uid } = await call(services.api, 'bootstrap')
-      const account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '合成统一信用账户', type: 'credit' })
+      const account = await call(services.api, 'accounts.create', { requestId: randomUUID(), name: '合成统一信用账户', type: 'credit',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
       const content = Buffer.from(['支付宝(中国)网络技术有限公司 电子客户回单,,,,,,,,,,,',
         '交易时间,交易分类,交易对方,商品说明,金额,收/支,收/付款方式,交易状态,备注,交易订单号,订单号,商家订单号',
         '2026-09-01 12:00:00,日用百货,合成商户,合成组合消费,1.00,支出,花呗&信用购,交易成功,,MULTI-ROLE-001,,'].join('\n'))

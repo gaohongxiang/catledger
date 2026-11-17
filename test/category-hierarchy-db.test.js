@@ -85,7 +85,9 @@ test('两级分类隔离数据库：迁移、旧账、目录、同级约束、�
       assert.equal(ids.length,3);assert.equal(new Set(ids).size,3);assert.ok(ids.includes(rootTx.transactionId))
       const page=await api('transactions.list',{month:'2026-09',categoryId:children[0].id})
       assert.equal(page.transactions.length,2);assert.ok(page.transactions.every(row=>row.category.parentId===parent.id))
-      assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor,'9680')
+      // 资产显示余额始终取用户快照；流水明细累计单独反映在 bookBalanceMinor。
+      assert.equal((await api('accounts.list')).accounts[0].displayBalanceMinor,'10000')
+      assert.equal((await api('accounts.list')).accounts[0].bookBalanceMinor,'-320')
     })
     await t.test('同级排序乐观版本，失效或混层请求全回滚',async()=>{
       const order=children.slice().reverse().map(row=>({categoryId:row.id,version:1}))

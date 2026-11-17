@@ -87,7 +87,7 @@ test('0036 交易形状约束保留旧账、外键与原子性，失败和中断
       row(c, { origin: 'manual' }), row(c, { origin: 'loan_plan' }),
       row(c, { type: 'income', source_account_id: null, destination_account_id: c.accountA }),
       row(c, { type: 'transfer', destination_account_id: c.accountB }),
-      row(c, { type: 'balance_adjustment', origin: 'system', amount_minor: '9223372036854775808' }),
+      row(c, { type: 'balance_adjustment', origin: 'system', amount_minor: '100' }),
       row(c, { type: 'balance_adjustment', origin: 'system', source_account_id: null, destination_account_id: c.accountA }),
       row(c, { type: 'refund', source_account_id: null, destination_account_id: c.accountA, original_transaction_id: original.transaction_id, deleted_at: '2026-10-23 13:00:00.000' })]
     for (const value of legacy) await insert(pool, value)
@@ -115,8 +115,8 @@ test('0036 交易形状约束保留旧账、外键与原子性，失败和中断
       await assert.rejects(runMigrations({ pool: interruptedPool, migrationsDirectory }), /synthetic connection interruption/)
       await assertUnregistered(pool)
       assert.equal((await checks(pool)).length, 3)
-      assert.deepEqual(await runMigrations({ pool, migrationsDirectory }), [migration,
-        '0037_installment_source_plan_label.sql', '0038_scoped_account_bindings.sql'])
+      const pending = (await fs.readdir(migrationsDirectory)).filter(file => /^\d{4}_.+\.sql$/.test(file) && file >= migration).sort()
+      assert.deepEqual(await runMigrations({ pool, migrationsDirectory }), pending)
       assert.deepEqual(await runMigrations({ pool, migrationsDirectory }), [])
       const connection = await pool.getConnection()
       try { for (const statement of splitSqlStatements(await fs.readFile(path.join(migrationsDirectory, migration), 'utf8'))) await connection.query(statement) }

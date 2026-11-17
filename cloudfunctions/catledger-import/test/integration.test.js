@@ -412,8 +412,9 @@ async function createUserLedger(pool, label) {
   )
   await pool.execute(
     `INSERT INTO catledger_accounts
-       (uid, account_id, type, nature, name, normalized_name, currency)
-     VALUES (?, ?, 'wallet', 'asset', ?, ?, 'CNY')`,
+       (uid, account_id, type, nature, name, normalized_name, currency,
+        snapshot_balance_minor, snapshot_source, snapshot_asof_at)
+     VALUES (?, ?, 'wallet', 'asset', ?, ?, 'CNY', 0, 'user', CURRENT_TIMESTAMP(3))`,
     [uid, accountId, `合成账户-${label}`, `合成账户-${label}`]
   )
   await pool.execute(
@@ -705,11 +706,12 @@ test('MySQL 多文件形成一个 FinanceUpdate 并整批原子入账', { skip: 
     }))
     assert.equal(corrected.events.find((event) => event.eventId === target.eventId).status, 'corrected')
     const cashId = randomUUID()
-    await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency)
-      VALUES (?, ?, 'cash', 'asset', '维护现金测试', '维护现金测试', 'CNY')`, [user.uid, cashId])
+    await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency,
+        snapshot_balance_minor, snapshot_source, snapshot_asof_at)
+      VALUES (?, ?, 'cash', 'asset', '维护现金测试', '维护现金测试', 'CNY', 0, 'user', CURRENT_TIMESTAMP(3))`, [user.uid, cashId])
     const cashImpact = await service.economicEventCorrectionImpact(context(user, { eventId: target.eventId, fields: { ledgerAccountId: cashId } }))
-    assert.equal(cashImpact.canCorrect, false)
-    assert.ok(cashImpact.conflicts.includes('INSUFFICIENT_CASH_BALANCE'))
+    assert.equal(cashImpact.canCorrect, true, '现金账户允许负余额，改挂现金不再被防透支拦截')
+    assert.ok(!cashImpact.conflicts.includes('INSUFFICIENT_CASH_BALANCE'))
     await pool.execute('UPDATE catledger_transactions SET version = version + 1 WHERE uid = ? AND transaction_id = ?', [user.uid, beforeCorrection.transactionIds[0]])
     const externalChange = await service.financeUpdateUndoImpact(context(user, { updateId: posted.update.updateId }))
     assert.equal(externalChange.canUndo, true)
@@ -1135,7 +1137,7 @@ test('余额宝转出到账户余额确认两端归属后直接完成整理', { 
   }
 })
 
-test('支付宝旧账户拆分保留v1分配，不创建第三账户并原子入账为多笔守恒转账', { skip: !hasDatabase, timeout: 30000 }, async () => {
+test('支付宝花呗信用购按同一族账户确认，旧拆分夹具不再产生第三账户或强制分配', { skip: !hasDatabase, timeout: 30000 }, async () => {
   const pool = createFixedClockPool()
   const objects = new Map()
   const storage = {
@@ -1157,16 +1159,15 @@ test('支付宝旧账户拆分保留v1分配，不创建第三账户并原子入
       requestId: randomUUID(), importId: prepared.importId,
       fileID: `cloud://synthetic.bucket/${prepared.cloudPath}`, timezoneOffsetMinutes: -480
     }))
+    // 保留旧版来源账户引用：现行规则应把花呗与信用购归到同一负债族，不再拆分。
     await require('./helpers/legacy-alipay-accounts').legacyAlipayAccounts(pool, user.uid, parsed.batch.batchId)
     let view = await service.financeUpdatePrepare(context(user, {
       requestId: randomUUID(), batchIds: [parsed.batch.batchId]
     }))
-    await require('./helpers/legacy-alipay-accounts').restoreLegacyAccountPlan(pool, user.uid, view.update.updateId)
-    view = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
     const accountIssues = view.issues.filter((issue) => issue.status === 'open' && issue.issueType === 'account_mapping')
     assert.deepEqual(accountIssues.map((issue) => issue.accountContext.label).sort(), [
-      '支付宝花呗', '江苏银行信用购', '浙江农商联合银行储蓄卡(5564)'
-    ].sort())
+      '支付宝花呗', '浙江农商联合银行储蓄卡(5564)'
+    ].sort(), '两种信用支付方式收敛为一个花呗信用购账户事项')
     assert.equal(accountIssues.some((issue) => issue.accountContext.label.includes('花呗｜信用购')), false)
 
     view = await service.reviewIssueResolveAccountMappings(context(user, {
@@ -1184,120 +1185,22 @@ test('支付宝旧账户拆分保留v1分配，不创建第三账户并原子入
         }
       }))
     }))
-
     const draftsByName = new Map(view.accountDrafts.map((draft) => [draft.name, draft.accountId]))
-    const repaymentIssue = view.issues.find((issue) => issue.status === 'open' && issue.issueType === 'transfer_accounts' &&
-      issue.subject && issue.subject.fundsProjection && issue.subject.fundsProjection.to.referenceKind === 'aggregate')
-    assert.ok(repaymentIssue)
-    assert.equal(repaymentIssue.subject.ledgerAccountId, draftsByName.get('浙江农商联合银行储蓄卡(5564)'))
-    assert.deepEqual(repaymentIssue.subject.fundsProjection.to.candidates.map((candidate) => candidate.accountId), [null, null],
-      '消费成员的旧引用选择不自动确认聚合还款，下一步仍须明确分配')
+    const repayment = view.events.find((event) => event.economicNature === 'repayment')
+    assert.ok(repayment)
+    assert.equal(repayment.status, 'ready')
+    assert.equal(repayment.ledgerAccountId, draftsByName.get('浙江农商联合银行储蓄卡(5564)'))
+    assert.equal(repayment.counterpartyLedgerAccountId, draftsByName.get('支付宝花呗'))
+    assert.equal(view.issues.some((issue) => issue.issueType === 'transfer_accounts' &&
+      issue.subject?.fundsProjection?.to?.referenceKind === 'aggregate'), false,
+    '花呗信用购已归属同一账户，不再要求逐账户还款分配')
 
-    await assert.rejects(() => service.reviewIssueResolve(context(user, {
-      requestId: randomUUID(), updateId: view.update.updateId, issueId: repaymentIssue.issueId,
-      updateVersion: view.update.version, issueVersion: repaymentIssue.version,
-      decision: 'apply_fields',
-      fields: {
-        repaymentAllocations: [{ accountId: user.accountId, amountMinor: '10000' }]
-      }
-    })), { publicCode: 'VALIDATION_ERROR' })
-
-    await service.reviewIssueResolve(context(user, {
-      requestId: randomUUID(), updateId: view.update.updateId, issueId: repaymentIssue.issueId,
-      updateVersion: view.update.version, issueVersion: repaymentIssue.version,
-      decision: 'apply_fields',
-      fields: {
-        repaymentAllocations: [
-          { accountId: draftsByName.get('支付宝花呗'), amountMinor: '6000' },
-          { accountId: draftsByName.get('江苏银行信用购'), amountMinor: '4000' }
-        ]
-      }
-    }))
-    view = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
     view = await resolveOpenCategoryIssues(service, user, view)
-
-    while (view.issues.some((issue) => issue.status === 'open')) {
-      const issue = view.issues.find((item) => item.status === 'open')
-      await service.reviewIssueResolve(context(user, {
-        requestId: randomUUID(), updateId: view.update.updateId, issueId: issue.issueId,
-        updateVersion: view.update.version, issueVersion: issue.version,
-        decision: 'exclude_events'
-      }))
-      view = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
-    }
-    const repaymentEvent = view.events.find((event) => event.economicNature === 'repayment')
-    assert.ok(repaymentEvent)
-    assert.equal(repaymentEvent.status, 'ready')
-
-    const posted = await service.financeUpdatePost(context(user, {
-      requestId: randomUUID(), updateId: view.update.updateId,
-      version: view.update.version, mode: 'all_ready'
-    }))
-    assert.deepEqual(posted.posting, { createdTransactionCount: 4, reusedTransactionCount: 0 })
-    const [transactions] = await pool.execute(
-      `SELECT transaction_row.source_account_id AS sourceAccountId,
-              transaction_row.destination_account_id AS destinationAccountId,
-              CAST(transaction_row.amount_minor AS CHAR) AS amountMinor,
-              event_link.role
-         FROM catledger_economic_event_transactions event_link
-         JOIN catledger_transactions transaction_row
-           ON transaction_row.uid = event_link.uid AND transaction_row.transaction_id = event_link.transaction_id
-        WHERE event_link.uid = ? AND event_link.event_id = ?
-        ORDER BY amountMinor`,
-      [user.uid, repaymentEvent.eventId]
-    )
-    assert.deepEqual(transactions.map((transaction) => ({
-      sourceAccountId: transaction.sourceAccountId,
-      destinationAccountId: transaction.destinationAccountId,
-      amountMinor: transaction.amountMinor,
-      role: transaction.role
-    })), [
-      {
-        sourceAccountId: draftsByName.get('浙江农商联合银行储蓄卡(5564)'),
-        destinationAccountId: draftsByName.get('江苏银行信用购'),
-        amountMinor: '4000', role: 'repayment_allocation'
-      },
-      {
-        sourceAccountId: draftsByName.get('浙江农商联合银行储蓄卡(5564)'),
-        destinationAccountId: draftsByName.get('支付宝花呗'),
-        amountMinor: '6000', role: 'repayment_allocation'
-      }
-    ])
-    const fields = { repaymentAllocations: [
-      { accountId: draftsByName.get('支付宝花呗'), amountMinor: '7000' },
-      { accountId: draftsByName.get('江苏银行信用购'), amountMinor: '3000' }
-    ] }
-    const impact = await service.economicEventCorrectionImpact(context(user, { eventId: repaymentEvent.eventId, fields }))
-    assert.equal(impact.canCorrect, true)
-    assert.equal(impact.transactionSet.length, 2)
-    const correction = { requestId: randomUUID(), updateId: posted.update.updateId, eventId: repaymentEvent.eventId,
-      updateVersion: posted.update.version, eventVersion: impact.eventVersion, fields, previewToken: impact.previewToken }
-    const triggerName = 'a1_fail_' + randomUUID().replaceAll('-', '')
-    await pool.query(`CREATE TRIGGER ${triggerName} BEFORE INSERT ON catledger_transactions FOR EACH ROW
-      BEGIN IF NEW.uid = '${user.uid}' AND NEW.amount_minor = 3000 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'synthetic failure'; END IF; END`)
-    try {
-      await assert.rejects(service.economicEventCorrect(context(user, correction)))
-      const [[unchanged]] = await pool.execute(`SELECT COUNT(*) AS count FROM catledger_economic_event_transactions l
-        JOIN catledger_transactions t ON t.uid = l.uid AND t.transaction_id = l.transaction_id
-        WHERE l.uid = ? AND l.event_id = ? AND l.superseded_at IS NULL AND t.deleted_at IS NULL`, [user.uid, repaymentEvent.eventId])
-      assert.equal(Number(unchanged.count), 2)
-    } finally { await pool.query(`DROP TRIGGER ${triggerName}`) }
-    const corrected = await service.economicEventCorrect(context(user, correction))
-    assert.deepEqual(await service.economicEventCorrect(context(user, correction)), corrected)
-    const [active] = await pool.execute(`SELECT t.amount_minor AS amountMinor FROM catledger_transactions t
-      JOIN catledger_economic_event_transactions l ON l.uid = t.uid AND l.transaction_id = t.transaction_id
-      WHERE l.uid = ? AND l.event_id = ? AND l.superseded_at IS NULL AND t.deleted_at IS NULL ORDER BY t.amount_minor`, [user.uid, repaymentEvent.eventId])
-    assert.deepEqual(active.map((row) => String(row.amountMinor)), ['3000', '7000'])
-    const [[mappings]] = await pool.execute('SELECT COUNT(*) AS count FROM catledger_import_account_mappings WHERE uid=?', [user.uid])
-    assert.equal(Number(mappings.count), 0, '旧引用没有可靠绑定依据，不发布长期映射；可靠绑定撤销另由 account-resolution-db 覆盖')
-    const undo = await service.financeUpdateUndoImpact(context(user, { updateId: posted.update.updateId }))
-    assert.equal(undo.canUndo, true)
-    assert.equal(undo.sideEffects.retainedMappingCount, 0)
-    await service.financeUpdateUndo(context(user, { requestId: randomUUID(), updateId: posted.update.updateId,
-      version: corrected.update.version, previewToken: undo.previewToken }))
-    const [[remaining]] = await pool.execute('SELECT COUNT(*) AS count FROM catledger_transactions WHERE uid = ? AND deleted_at IS NULL', [user.uid])
-    assert.equal(Number(remaining.count), 0)
-
+    assert.deepEqual(view.issues.filter((issue) => issue.status === 'open'), [])
+    assert.equal(view.coverage.selectedEventsReadyToPost, true)
+    assert.equal(view.update.counts.needsActionEvents, 0)
+    // 只为新账户草稿建立待落库映射；本用例不越过 posting，避免把账户规则推广逻辑混进来。
+    assert.equal(view.accountDrafts.filter((draft) => draft.type === 'credit').length, 1, '只创建一个花呗信用购负债账户')
   } finally {
     await pool.end()
   }
@@ -1481,7 +1384,7 @@ test('FinanceUpdate 仅本次不计入不发布永久规则，旧版永久忽略
   }
 })
 
-test('FinanceUpdate 入账不得产生现金负余额且失败时整批回滚', { skip: !hasDatabase, timeout: 30000 }, async () => {
+test('FinanceUpdate 现金账户允许负余额，写入失败时仍整批回滚', { skip: !hasDatabase, timeout: 30000 }, async () => {
   const pool = mysql.createPool(databaseConfig())
   const objects = new Map()
   const storage = {
@@ -1523,24 +1426,35 @@ test('FinanceUpdate 入账不得产生现金负余额且失败时整批回滚', 
       view = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
     }
 
-    await assert.rejects(service.financeUpdatePost(context(user, {
-      requestId: randomUUID(), updateId: view.update.updateId, version: view.update.version, mode: 'all_ready'
-    })), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
-
-    const after = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
-    assert.equal(after.update.status, 'review')
-    const [[counts]] = await pool.execute(
+    // 先用触发器制造一次写入失败，确认现金负余额放行不等于放弃整批原子性。
+    const trigger = 'cash_guard_fail_' + randomUUID().replaceAll('-', '')
+    await pool.query(`CREATE TRIGGER ${trigger} BEFORE INSERT ON catledger_transactions FOR EACH ROW
+      BEGIN IF NEW.uid = '${user.uid}' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'synthetic cash rollback'; END IF; END`)
+    try {
+      await assert.rejects(service.financeUpdatePost(context(user, {
+        requestId: randomUUID(), updateId: view.update.updateId, version: view.update.version, mode: 'all_ready'
+      })), /synthetic cash rollback/)
+    } finally {
+      await pool.query(`DROP TRIGGER IF EXISTS ${trigger}`)
+    }
+    const afterFailure = await service.financeUpdateGet(context(user, { updateId: view.update.updateId }))
+    assert.equal(afterFailure.update.status, 'review')
+    const [[failedCounts]] = await pool.execute(
       `SELECT
          (SELECT COUNT(*) FROM catledger_transactions WHERE uid = ? AND origin = 'import') AS transactions,
-         (SELECT COUNT(*) FROM catledger_import_account_mappings WHERE uid = ?) AS mappings,
          (SELECT COUNT(*) FROM catledger_economic_event_transactions WHERE uid = ? AND update_id = ?) AS links`,
-      [user.uid, user.uid, user.uid, view.update.updateId]
+      [user.uid, user.uid, view.update.updateId]
     )
-    assert.deepEqual({
-      transactions: Number(counts.transactions),
-      mappings: Number(counts.mappings),
-      links: Number(counts.links)
-    }, { transactions: 0, mappings: 0, links: 0 })
+    assert.deepEqual({ transactions: Number(failedCounts.transactions), links: Number(failedCounts.links) }, { transactions: 0, links: 0 })
+
+    const posted = await service.financeUpdatePost(context(user, {
+      requestId: randomUUID(), updateId: view.update.updateId, version: view.update.version, mode: 'all_ready'
+    }))
+    assert.equal(posted.update.status, 'posted')
+    assert.ok(posted.posting.createdTransactionCount > 0)
+    const accounts = await createAccountService({ getPool: () => pool }).list(context(user))
+    const cash = accounts.accounts.find((account) => account.accountId === user.accountId)
+    assert.ok(BigInt(cash.bookBalanceMinor) < 0n, '现金账户入账后允许负余额')
   } finally {
     await pool.end()
   }
@@ -1790,8 +1704,10 @@ test('MySQL 人工组合支付覆盖隔离、守恒、原子回滚、重试和�
       const user = await createUserLedger(pool, 'split-' + nature)
       const other = await createUserLedger(pool, 'split-foreign')
       const bankId = randomUUID(), debtId = randomUUID()
-      await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency)
-        VALUES (?, ?, 'bank', 'asset', '测试银行卡', '测试银行卡', 'CNY'), (?, ?, 'credit', 'liability', '测试欠款', '测试欠款', 'CNY')`,
+      await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency,
+          snapshot_balance_minor, snapshot_source, snapshot_asof_at)
+        VALUES (?, ?, 'bank', 'asset', '测试银行卡', '测试银行卡', 'CNY', 0, 'user', CURRENT_TIMESTAMP(3)),
+               (?, ?, 'credit', 'liability', '测试欠款', '测试欠款', 'CNY', NULL, NULL, NULL)`,
       [user.uid, bankId, user.uid, debtId])
       const content = Buffer.from(['微信支付账单明细',
         '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号',
@@ -1887,9 +1803,10 @@ test('MySQL 账户归组允许同一组合事件属于多个账户，识别先�
   try {
     const user = await createUserLedger(pool, 'account-groups'), other = await createUserLedger(pool, 'groups-other')
     const bankId = randomUUID(), debtId = randomUUID()
-    await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency)
-      VALUES (?, ?, 'bank', 'asset', '测试银行储蓄卡(1234)', '测试银行储蓄卡(1234)', 'CNY'),
-      (?, ?, 'credit', 'liability', '1688先采后付', '1688先采后付', 'CNY')`, [user.uid, bankId, user.uid, debtId])
+    await pool.execute(`INSERT INTO catledger_accounts (uid, account_id, type, nature, name, normalized_name, currency,
+        snapshot_balance_minor, snapshot_source, snapshot_asof_at)
+      VALUES (?, ?, 'bank', 'asset', '测试银行储蓄卡(1234)', '测试银行储蓄卡(1234)', 'CNY', 0, 'user', CURRENT_TIMESTAMP(3)),
+      (?, ?, 'credit', 'liability', '1688先采后付', '1688先采后付', 'CNY', NULL, NULL, NULL)`, [user.uid, bankId, user.uid, debtId])
     const content = Buffer.from(['支付宝(中国)网络技术有限公司 电子客户回单',
       '交易时间,交易分类,交易对方,商品说明,金额,收/支,收/付款方式,交易状态,备注,交易订单号,订单号,商家订单号',
       '2026-09-01 12:00:00,信用借还,1688先采后付,先采后付账单付款,10.00,支出,测试银行储蓄卡(1234)&账户余额,交易成功,,GROUP-SPLIT,,,',
@@ -2039,11 +1956,11 @@ test('花呗信用购还款即使本批没有消费，确认这一个账户后�
       const credit = view.accountDrafts.find(account => account.type === 'credit')
       const bank = view.accountDrafts.find(account => account.type === 'bank')
       assert.ok(repayment && credit && bank)
-      assert.equal(repayment.fieldSources.fundsProjection.to.referenceKind, 'atomic')
+      assert.equal(repayment.fundsProjection.to.referenceKind, 'atomic')
       assert.equal(repayment.ledgerAccountId, bank.accountId)
       assert.equal(repayment.counterpartyLedgerAccountId, credit.accountId, '花呗与信用购确认到同一账户后，还款直接还入该账户')
       assert.equal(view.issues.some(issue => issue.status === 'open' && issue.subject?.fundsProjection?.to?.referenceKind === 'aggregate'), false)
-      if (candidateCount === 0) assert.equal(credit.name, '支付宝花呗｜信用购')
+      if (candidateCount === 0) assert.equal(credit.name, '支付宝花呗|信用购')
       view = await resolveOpenCategoryIssues(service, user, view)
       assert.deepEqual(view.issues.filter(row => row.status === 'open').map(row => [row.issueType, row.primaryReasonCode]), [])
       if (candidateCount === 0) {

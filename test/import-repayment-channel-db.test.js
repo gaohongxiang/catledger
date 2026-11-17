@@ -97,7 +97,14 @@ test('还款渠道核对：真实解析、最小权限、手续费守恒与原�
         account_id AS accountId, event_id AS eventId, binding_json AS binding FROM catledger_finance_update_account_mapping_drafts
         WHERE uid = ? AND update_id = ? ORDER BY source_type, payment_method_key, event_id`, [c.uid, c.updateId]))[0]
         .map(row => ({ ...row, binding: parseJson(row.binding, null) }))
-      c.balance = async id => (await api('accounts.list')).accounts.find(row => row.accountId === id).bookBalanceMinor
+      // 快照模型下资产展示余额是快照值，流水明细单独累计；夹具账户无迁移前流水，按快照+明细核对经济余额。
+      c.balance = async id => {
+        const row = (await api('accounts.list')).accounts.find(account => account.accountId === id)
+        if (row.nature === 'asset' && row.snapshotBalanceMinor != null) return String(BigInt(row.snapshotBalanceMinor) + BigInt(row.bookBalanceMinor))
+        // 信用卡期初余额是账单快照（statementDueMinor），旧口径把期初作为负 book；按同一经济余额换算。
+        if (row.type === 'credit' && row.statementDueMinor != null) return String(BigInt(row.bookBalanceMinor) - BigInt(row.statementDueMinor))
+        return row.bookBalanceMinor
+      }
       c.same = async (pairIndex = 0) => {
         const page = await c.pairings(), pair = page.items[pairIndex]
         assert.ok(pair, '应有明确可核对的还款候选')
@@ -485,7 +492,8 @@ test('还款渠道核对：真实解析、最小权限、手续费守恒与原�
 
     await t.test('确认还款分项后禁止改总额和目标，允许修正付款账户与文字且分项金额保持', async () => {
       const c = await setup(), pair = await c.confirm()
-      const alternateCredit = (await c.api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成禁止改入另一卡' })).accountId
+      const alternateCredit = (await c.api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成禁止改入另一卡',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
       const alternatePayer = (await c.api('accounts.create', { requestId: randomUUID(), type: 'bank', name: '合成更正付款账户',
         openingDisplayBalanceMinor: '100000', occurredLocalAt: '2026-08-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
       const edit = async fields => c.imp('financeUpdates.setReview', { requestId: randomUUID(), updateId: c.updateId,
@@ -562,7 +570,8 @@ test('还款渠道核对：真实解析、最小权限、手续费守恒与原�
         assert.equal(Number(selfLinks.count), 0)
         const posted = await c.post(), [event] = await c.events(), before = await c.transactions()
         assert.equal(before.length, total === '500.00' ? 1 : 2)
-        const otherCredit = (await c.api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成禁止作为付款端' })).accountId
+        const otherCredit = (await c.api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成禁止作为付款端',
+          occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
         const fields = { ledgerAccountId: otherCredit }
         const correction = await c.imp('economicEvents.correctionImpact', { eventId: pair.platform.eventId, fields })
         assert.equal(correction.canCorrect, false)

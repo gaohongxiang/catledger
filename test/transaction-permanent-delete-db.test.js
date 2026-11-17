@@ -39,7 +39,8 @@ test('普通永久删账：真实 handler、隔离 MySQL、依赖清理和最小
       return String(row.revision)
     }
     async function balance(c) {
-      return (await c.api('accounts.list')).accounts.find(row => row.accountId === c.accountId).bookBalanceMinor
+      const row = (await c.api('accounts.list')).accounts.find(account => account.accountId === c.accountId)
+      return row.nature === 'asset' && row.snapshotBalanceMinor != null ? String(BigInt(row.snapshotBalanceMinor) + BigInt(row.bookBalanceMinor)) : row.bookBalanceMinor
     }
     async function snapshot(c) {
       const result = { revision: await revision(c) }
@@ -379,7 +380,7 @@ test('普通永久删账：真实 handler、隔离 MySQL、依赖清理和最小
         await assertProtected(c, legacy.transactionId, sibling)
       }
       const historical = await c.api('loans.create', { ...plan, requestId: randomUUID(), accountId: debt,
-        baselinePrincipalMinor: '550000', repayments: [{ periodNumber: 1, paid: true }] })
+        baselinePrincipalMinor: '600000', repayments: [{ periodNumber: 1, paid: true }] })
       const costs = await c.api('loans.chargePlan', { loanId: historical.loanId })
       const paired = costs.items.find(row => row.balanceAdjustmentId)
       assert.ok(paired && paired.transactionId)

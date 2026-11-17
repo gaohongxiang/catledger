@@ -17,8 +17,10 @@ test('银行与支付平台同笔核对：真实解析、账户确认、人工�
       const services = localServices({ apiPool, importPool, subject })
       const api = (action, data) => call(services.api, action, data), imp = (action, data) => call(services.import, action, data)
       const user = await api('bootstrap')
-      const accountId = (await api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成核对信用卡' })).accountId
-      const otherId = differentAccount ? (await api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成另一卡' })).accountId : accountId
+      const accountId = (await api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成核对信用卡',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
+      const otherId = differentAccount ? (await api('accounts.create', { requestId: randomUUID(), type: 'credit', name: '合成另一卡',
+        occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId : accountId
       const direction = refund ? '收入' : '支出'
       const order = exactRefund ? 'SYNTHETIC-ORIGINAL-ORDER' : ''
       const contents = [

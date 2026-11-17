@@ -22,7 +22,10 @@ test('批量删除、导入记录与整批撤销使用隔离 MySQL 和最小权�
       const [[result]] = await lab.owner.execute(`SELECT COUNT(*) AS count FROM catledger_transactions WHERE uid=? AND deleted_at IS NULL AND transaction_id IN (${rows.map(() => '?').join(',')})`, [user.uid, ...rows.map(row => row.transactionId)])
       return Number(result.count)
     }
-    const balance = async id => (await api('accounts.list')).accounts.find(row => row.accountId === id).bookBalanceMinor
+    const balance = async id => {
+      const row = (await api('accounts.list')).accounts.find(account => account.accountId === id)
+      return row.nature === 'asset' && row.snapshotBalanceMinor != null ? String(BigInt(row.snapshotBalanceMinor) + BigInt(row.bookBalanceMinor)) : row.bookBalanceMinor
+    }
 
     await t.test('同额独立账目一组删除、并发重放和回执查询只记一次，停用账户可删', async () => {
       const archived = await account(), rows = [await manual({ sourceAccountId: archived }), await manual({ sourceAccountId: archived })]
@@ -42,13 +45,14 @@ test('批量删除、导入记录与整批撤销使用隔离 MySQL 和最小权�
       assert.equal(await live([expense, other, refund]), 3)
       await api('transactions.deleteMany', request([expense, other, refund])); assert.equal(await live([expense, other, refund]), 0)
     })
-    await t.test('现金按整组最终余额验证；删除收入会造成透支时零笔删除', async () => {
+    await t.test('现金防透支已下线：删除收入仍成功，剩余支出可继续删除', async () => {
       const cash = await account('cash', '0')
       const income = await manual({ type: 'income', sourceAccountId: undefined, destinationAccountId: cash, categoryId: incomeCategory })
       const expense = await manual({ sourceAccountId: cash })
-      await assert.rejects(api('transactions.deleteMany', request([income])), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
-      assert.equal(await live([income, expense]), 2)
-      await api('transactions.deleteMany', request([income, expense])); assert.equal(await balance(cash), '0')
+      assert.equal((await api('transactions.deleteMany', request([income]))).deletedCount, 1)
+      assert.equal(await live([income, expense]), 1)
+      assert.equal((await api('transactions.deleteMany', request([expense]))).deletedCount, 1)
+      assert.equal(await balance(cash), '0')
     })
     await t.test('过期版本、不存在、重复ID（含超过100笔）和空列表都不部分删除', async () => {
       const rows = [await manual(), await manual()]

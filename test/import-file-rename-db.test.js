@@ -74,7 +74,9 @@ test('账单改名：真实解析、最小权限、并发恢复与来源保全',
         const result = await imp('financeUpdates.post', { requestId: randomUUID(), updateId,
           version: (await c.summary(updateId)).update.version })
         assert.equal(result.posting.createdTransactionCount, 2)
-        assert.equal((await api('accounts.list')).accounts.find(account => account.accountId === accountId).bookBalanceMinor, '99800')
+        const posted = (await api('accounts.list')).accounts.find(account => account.accountId === accountId)
+        assert.equal(posted.displayBalanceMinor, '100000')
+        assert.equal(posted.bookBalanceMinor, '-200')
         return accountId
       }
       return c

@@ -49,14 +49,16 @@ test('历史归户清点区分不完整自动候选、完整候选、人工决�
     const services = localServices({apiPool:lab.owner,importPool:lab.owner,subject:'synthetic-inventory-'+randomUUID()})
     const {uid} = await call(services.api,'bootstrap')
     let accountNumber=0
-    const makeAccount = type => call(services.api,'accounts.create',{requestId:randomUUID(),type,name:'合成清点账户'+(++accountNumber)})
+    const makeAccount = type => call(services.api,'accounts.create',{requestId:randomUUID(),type,name:'合成清点账户'+(++accountNumber),
+      occurredLocalAt:'2026-01-01T00:00:00',timezoneOffsetMinutes:-480})
     const {accountId:a} = await makeAccount('credit'),{accountId:b} = await makeAccount('credit'),{accountId:asset} = await makeAccount('bank')
     const update = await prepareSyntheticUpdate(services,12,'SYNTHETIC-INVENTORY-'+randomUUID())
     const [events] = await lab.owner.execute('SELECT event_id AS id FROM catledger_economic_events WHERE uid=? AND update_id=? ORDER BY event_id',[uid,update.updateId])
     assert.equal(events.length,12)
     const other = localServices({apiPool:lab.owner,importPool:lab.owner,subject:'synthetic-inventory-other-'+randomUUID()})
     const {uid:otherUid} = await call(other.api,'bootstrap')
-    const {accountId:foreign} = await call(other.api,'accounts.create',{requestId:randomUUID(),type:'credit',name:'合成另一用户账户'})
+    const {accountId:foreign} = await call(other.api,'accounts.create',{requestId:randomUUID(),type:'credit',name:'合成另一用户账户',
+      occurredLocalAt:'2026-01-01T00:00:00',timezoneOffsetMinutes:-480})
     const otherUpdate = await prepareSyntheticUpdate(other,1,'SYNTHETIC-INVENTORY-OTHER')
     const manualId = await action(lab.owner,uid,update.updateId,events[7].id,a)
     const foreignActionId = await action(lab.owner,otherUid,otherUpdate.updateId,events[8].id,a)
@@ -106,7 +108,7 @@ test('历史归户清点区分不完整自动候选、完整候选、人工决�
 })
 
 async function legacyUpfront(h,{audit=true,periodNumber=null}={}) {
-  const loan = await h.create({feeUpfrontMinor:'10000',baselinePrincipalMinor:'550000',repayments:[{periodNumber:1,paid:true}]})
+  const loan = await h.create({feeUpfrontMinor:'10000',baselinePrincipalMinor:'600000',repayments:[{periodNumber:1,paid:true}]})
   const {contract} = await h.state(loan),chargeId=randomUUID(),adjustmentId=randomUUID()
   const expense = await h.expense('2026-01-31','10000')
   await h.owner.execute("UPDATE catledger_transactions SET origin='loan_plan' WHERE uid=? AND transaction_id=?",[h.uid,expense.transactionId])

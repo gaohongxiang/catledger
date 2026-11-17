@@ -87,10 +87,13 @@ test('银行 XLS 经原有最小权限和隔离 MySQL 完成解析、去重、�
       assert.equal(rows.transactions.length, 3)
       assert.equal(rows.transactions.filter(row => row.sourceAccount.accountId === account).length, 2)
       assert.equal(rows.transactions.filter(row => row.sourceAccount.accountId === wallet).length, 1)
-      const balances = Object.fromEntries((await api('accounts.list')).accounts.map(row => [row.accountId, row.bookBalanceMinor]))
-      assert.equal(balances[account], '98000')
-      assert.equal(balances[wallet], '99900')
-      assert.equal(BigInt(balances[account]) + BigInt(balances[wallet]), 197900n)
+      const balances = Object.fromEntries((await api('accounts.list')).accounts.map(row => [row.accountId, row]))
+      // 资产显示余额是用户快照，不随流水变化；流水明细累计走 bookBalanceMinor。
+      assert.equal(balances[account].displayBalanceMinor, '100000')
+      assert.equal(balances[wallet].displayBalanceMinor, '100000')
+      assert.equal(balances[account].bookBalanceMinor, '-2000')
+      assert.equal(balances[wallet].bookBalanceMinor, '-100')
+      assert.equal(BigInt(balances[account].bookBalanceMinor) + BigInt(balances[wallet].bookBalanceMinor), -2100n)
     })
     await t.test('同文件再导不重记；同账号同流水不因新文件重记；冲突金额留待人工核对', async () => {
       const duplicate = await parsed(postedContent)

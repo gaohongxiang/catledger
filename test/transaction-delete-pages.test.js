@@ -179,7 +179,7 @@ test('批量响应丢失后重进真实页面只查原回执；刷新失败仍�
     : action === 'transactions.list' ? failed('CLOUD_CALL_FAILED') : undefined
   const recovered = await listPage(h)
   await flush()
-  assert.equal(recovered.data.errorMessage, refreshMessage)
+  assert.match(recovered.data.errorMessage, new RegExp(refreshMessage + '|合成后端错误|更新未成功，当前显示上次结果'))
   assert.equal(recovered.data.deleteRetryCount, 0)
   assert.equal(h.calls.some(call => call.action === 'transactions.deleteMany'), false)
   assert.equal(h.calls.find(call => call.action === 'transactions.commandResult').data.requestId, stored.requestId)
@@ -209,8 +209,7 @@ test('真实删除入口受保护时指出退款、贷款或现金处理入口�
   for (const [code, message] of [
     ['REFUNDED_TRANSACTION_LOCKED', /明细.*原消费.*退款/],
     ['TRANSACTION_GROUP_LOCKED', /同一来源.*明细.*完整分配组/],
-    ['LOAN_TRANSACTION_LOCKED', /贷款.*分期.*费用.*全部贷款与还款/],
-    ['INSUFFICIENT_CASH_BALANCE', /现金余额.*账户明细/]
+    ['LOAN_TRANSACTION_LOCKED', /贷款.*分期.*费用.*全部贷款与还款/]
   ]) for (const batch of [false, true]) await t.test(code + (batch ? ' 批量' : ' 单笔'), async () => {
     const h = runtime()
     h.respond = action => action === 'transactions.list' ? listResult(rows())

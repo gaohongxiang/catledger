@@ -145,7 +145,7 @@ test('migration is repeatable and checksum-protected', { skip: !hasDatabase }, a
   )
 
   assert.deepEqual(applied, [])
-  assert.equal(rows.length, 38)
+  assert.equal(rows.length, 47)
   assert.equal(rows[25].version, '0026_loan_charge_lifecycle.sql')
   assert.equal(rows[26].version, '0027_installment_history_balance.sql')
   assert.equal(rows[27].version, '0028_installment_confirmation_facts.sql')
@@ -159,6 +159,15 @@ test('migration is repeatable and checksum-protected', { skip: !hasDatabase }, a
   assert.equal(rows[35].version, '0036_transaction_shape_constraints.sql')
   assert.equal(rows[36].version, '0037_installment_source_plan_label.sql')
   assert.equal(rows[37].version, '0038_scoped_account_bindings.sql')
+  assert.equal(rows[38].version, '0039_liability_statement_debt.sql')
+  assert.equal(rows[39].version, '0040_relax_loan_baseline_date.sql')
+  assert.equal(rows[40].version, '0041_loan_principal_rounding.sql')
+  assert.equal(rows[41].version, '0042_account_sort_order.sql')
+  assert.equal(rows[42].version, '0043_account_open_date.sql')
+  assert.equal(rows[43].version, '0044_account_open_date_granularity.sql')
+  assert.equal(rows[44].version, '0045_account_snapshot_fields.sql')
+  assert.equal(rows[45].version, '0046_liability_type_split.sql')
+  assert.equal(rows[46].version, '0047_asset_snapshot_backfill.sql')
   const connection = await pool.getConnection()
   try {
     const statements = splitSqlStatements(require('node:fs').readFileSync(path.join(migrationsDirectory, rows[28].version), 'utf8'))
@@ -395,7 +404,7 @@ test('failed default-category creation rolls back user and identity', { skip: !h
   assert.equal(Number(counts.categories), 0)
 })
 
-test('account creation is atomic, idempotent and uses signed liability balances', { skip: !hasDatabase }, async () => {
+test('account creation is atomic, idempotent and writes asset opening balances as snapshots', { skip: !hasDatabase }, async () => {
   const subjectHash = hashWechatSubject('integration-account-user')
   await repository.bootstrap({ provider: 'wechat-mini', subjectHash })
   const request = {
@@ -415,7 +424,10 @@ test('account creation is atomic, idempotent and uses signed liability balances'
   const first = await accountService.create(request)
   const replay = await accountService.create(request)
   assert.deepEqual(replay, first)
-  assert.equal(first.bookBalanceMinor, '12345')
+  assert.equal(first.bookBalanceMinor, '0', '期初余额直接写快照，不再生成期初调整流水')
+  assert.equal(first.snapshotBalanceMinor, '12345')
+  assert.equal(first.displayBalanceMinor, '12345')
+  assert.equal(first.snapshotSource, 'user')
 
   const credit = await accountService.create({
     ...request,
@@ -427,9 +439,10 @@ test('account creation is atomic, idempotent and uses signed liability balances'
       openingDisplayBalanceMinor: '5000'
     }
   })
-  assert.equal(credit.bookBalanceMinor, '-5000')
-  assert.equal(credit.displayBalanceMinor, '5000')
-  assert.equal(credit.balanceDirection, 'liability')
+  assert.equal(credit.bookBalanceMinor, '0')
+  assert.equal(credit.statementDueMinor, '5000')
+  assert.equal(credit.debtMinor, '5000')
+  assert.equal(credit.debtDirection, 'debt')
 
   const result = await accountService.list({ provider: 'wechat-mini', subjectHash })
   assert.equal(result.accounts.length, 2)
@@ -445,7 +458,7 @@ test('account creation is atomic, idempotent and uses signed liability balances'
       adjustments: Number(counts.adjustments),
       receipts: Number(counts.receipts)
     },
-    { accounts: 2, adjustments: 2, receipts: 2 }
+    { accounts: 2, adjustments: 0, receipts: 2 }
   )
 })
 
@@ -519,7 +532,9 @@ test('account names and idempotency conflicts are isolated per user', { skip: !h
     requestId: '031a7347-a10b-49dc-81cc-ad7c82220c5a',
     type: 'cash',
     name: '现金',
-    openingDisplayBalanceMinor: '0'
+    openingDisplayBalanceMinor: '0',
+    occurredLocalAt: '2026-08-29T12:00:00',
+    timezoneOffsetMinutes: -480
   }
 
   await accountService.create({ provider: 'wechat-mini', subjectHash: firstSubject, data })
@@ -581,7 +596,7 @@ test('invalid opening balance time rolls back account and idempotency receipt', 
   )
 })
 
-test('account rename, balance correction and archive preserve formal history', { skip: !hasDatabase }, async () => {
+test('account rename, snapshot correction and archive preserve formal history', { skip: !hasDatabase }, async () => {
   const subjectHash = hashWechatSubject('integration-account-lifecycle')
   await repository.bootstrap({ provider: 'wechat-mini', subjectHash })
   const created = await accountService.create({
@@ -620,7 +635,9 @@ test('account rename, balance correction and archive preserve formal history', {
       timezoneOffsetMinutes: -480
     }
   })
-  assert.equal(corrected.bookBalanceMinor, '2500')
+  assert.equal(corrected.bookBalanceMinor, '0')
+  assert.equal(corrected.snapshotBalanceMinor, '2500')
+  assert.equal(corrected.displayBalanceMinor, '2500')
 
   const archived = await accountService.archive({
     provider: 'wechat-mini',
@@ -628,12 +645,13 @@ test('account rename, balance correction and archive preserve formal history', {
     data: {
       requestId: '415d461f-c674-4536-87e5-28103ba1b15c',
       accountId: created.accountId,
-      version: renamed.version
+      version: corrected.version
     }
   })
   assert.equal(archived.archived, true)
   const listed = await accountService.list({ provider: 'wechat-mini', subjectHash })
-  assert.equal(listed.accounts[0].bookBalanceMinor, '2500')
+  assert.equal(listed.accounts[0].bookBalanceMinor, '0')
+  assert.equal(listed.accounts[0].displayBalanceMinor, '2500')
   assert.equal(listed.accounts[0].archived, true)
 
   const [[adjustments]] = await pool.execute(
@@ -641,7 +659,7 @@ test('account rename, balance correction and archive preserve formal history', {
        FROM catledger_transactions
       WHERE type = 'balance_adjustment' AND deleted_at IS NULL`
   )
-  assert.equal(Number(adjustments.count), 2)
+  assert.equal(Number(adjustments.count), 0, '快照校正不写期初调整流水')
 })
 
 async function bootstrapLedgerUser(openid) {
@@ -663,6 +681,8 @@ async function createTestAccount(subjectHash, overrides = {}) {
       type: 'bank',
       name: `测试账户-${Math.random().toString(16).slice(2, 10)}`,
       openingDisplayBalanceMinor: '0',
+      occurredLocalAt: '2026-08-01T08:00:00',
+      timezoneOffsetMinutes: -480,
       ...overrides
     }
   })
@@ -721,7 +741,7 @@ test('停用账户历史手工账目可删除且保持隔离、版本、幂等�
   }
 })
 
-test('停用现金账户删除收入或转入仍不能透支，失败不留下删除或回执', { skip: !hasDatabase }, async () => {
+test('停用现金账户删除收入或转入不再被防透支拦截，删除结果与账本一致', { skip: !hasDatabase }, async () => {
   for (const type of ['income', 'transfer']) {
     const { subjectHash, expenseCategory, incomeCategory } = await bootstrapLedgerUser('archived-cash-delete-' + type)
     const context = { provider: 'wechat-mini', subjectHash }
@@ -736,14 +756,13 @@ test('停用现金账户删除收入或转入仍不能透支，失败不留下�
     await accountService.archive({ ...context, data: { requestId: randomTestUuid(), accountId: cash.accountId, version: cash.version } })
     const deletion = { ...context, data: { requestId: randomTestUuid(), transactionId: incoming.transactionId, version: incoming.version } }
     const [[before]] = await pool.execute('SELECT COUNT(*) AS count FROM catledger_mutation_receipts')
-    await assert.rejects(transactionService.remove(deletion), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
+    const removedExpense = await transactionService.remove({ ...context, data: { requestId: randomTestUuid(), transactionId: expense.transactionId, version: expense.version } })
+    assert.equal(removedExpense.deleted, true)
+    const removedIncoming = await transactionService.remove(deletion)
+    assert.equal(removedIncoming.deleted, true)
+    assert.deepEqual(await transactionService.remove(deletion), removedIncoming)
     const [[after]] = await pool.execute('SELECT COUNT(*) AS count FROM catledger_mutation_receipts')
-    assert.equal(Number(after.count), Number(before.count))
-    const [[stored]] = await pool.execute('SELECT deleted_at, version FROM catledger_transactions WHERE transaction_id = ?', [incoming.transactionId])
-    assert.equal(stored.deleted_at, null)
-    assert.equal(Number(stored.version), incoming.version)
-    await transactionService.remove({ ...context, data: { requestId: randomTestUuid(), transactionId: expense.transactionId, version: expense.version } })
-    await transactionService.remove(deletion)
+    assert.equal(Number(after.count), Number(before.count) + 2)
     const listed = await accountService.list(context)
     assert.equal(listed.accounts.find(row => row.accountId === cash.accountId).bookBalanceMinor, '0')
   }
@@ -830,7 +849,9 @@ test('expense, income and one-row transfer update balances without double-counti
 
   const accounts = await accountService.list({ provider: 'wechat-mini', subjectHash })
   const balances = Object.fromEntries(accounts.accounts.map((account) => [account.name, account.bookBalanceMinor]))
-  assert.deepEqual(balances, { 主银行卡: '10500', 微信余额: '3000' })
+  assert.deepEqual(balances, { 主银行卡: '500', 微信余额: '2000' }, '资产期初不再进入 bookBalance，流水只累计明细净变动')
+  const displays = Object.fromEntries(accounts.accounts.map((account) => [account.name, account.displayBalanceMinor]))
+  assert.deepEqual(displays, { 主银行卡: '10000', 微信余额: '1000' }, '资产显示余额保持创建时快照')
 
   const page = await transactionService.list({
     provider: 'wechat-mini',
@@ -843,7 +864,7 @@ test('expense, income and one-row transfer update balances without double-counti
     netIncomeMinor: '2500'
   })
   assert.equal(page.transactions.filter((transaction) => transaction.type === 'transfer').length, 1)
-  assert.equal(page.transactions.length, 5)
+  assert.equal(page.transactions.length, 3, '快照期初不再生成 balance_adjustment 交易')
 
   const [[transferCount]] = await pool.execute(
     `SELECT COUNT(*) AS count FROM catledger_transactions WHERE type = 'transfer'`
@@ -851,7 +872,7 @@ test('expense, income and one-row transfer update balances without double-counti
   assert.equal(Number(transferCount.count), 1)
 })
 
-test('cash balance guard rejects new deficits and deleting required inflows', { skip: !hasDatabase }, async () => {
+test('现金账户允许负余额：新增支出、删除收入与并发支出不再被防透支拦截', { skip: !hasDatabase }, async () => {
   const { subjectHash, expenseCategory, incomeCategory } = await bootstrapLedgerUser('integration-cash-balance-guard')
   const cash = await createTestAccount(subjectHash, {
     type: 'cash',
@@ -861,7 +882,7 @@ test('cash balance guard rejects new deficits and deleting required inflows', { 
     timezoneOffsetMinutes: -480
   })
 
-  await assert.rejects(transactionService.create({
+  await transactionService.create({
     provider: 'wechat-mini',
     subjectHash,
     data: {
@@ -873,7 +894,7 @@ test('cash balance guard rejects new deficits and deleting required inflows', { 
       occurredLocalAt: '2026-08-20T12:00:00',
       timezoneOffsetMinutes: -480
     }
-  }), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
+  })
 
   const income = await transactionService.create({
     provider: 'wechat-mini',
@@ -901,7 +922,7 @@ test('cash balance guard rejects new deficits and deleting required inflows', { 
       timezoneOffsetMinutes: -480
     }
   })
-  await assert.rejects(transactionService.remove({
+  const removed = await transactionService.remove({
     provider: 'wechat-mini',
     subjectHash,
     data: {
@@ -909,17 +930,19 @@ test('cash balance guard rejects new deficits and deleting required inflows', { 
       transactionId: income.transactionId,
       version: income.version
     }
-  }), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
+  })
+  assert.equal(removed.deleted, true)
 
-  const listed = await accountService.list({ provider: 'wechat-mini', subjectHash })
-  assert.equal(listed.accounts.find((account) => account.accountId === cash.accountId).bookBalanceMinor, '300')
   const concurrent = await Promise.allSettled([1, 2].map(() => transactionService.create({
     provider: 'wechat-mini', subjectHash, data: { requestId: randomTestUuid(), type: 'expense', sourceAccountId: cash.accountId,
       categoryId: expenseCategory.id, amountMinor: '200', occurredLocalAt: '2026-08-23T12:00:00', timezoneOffsetMinutes: -480 }
   })))
-  assert.equal(concurrent.filter((result) => result.status === 'fulfilled').length, 1)
-  assert.equal(concurrent.find((result) => result.status === 'rejected').reason.publicCode, 'INSUFFICIENT_CASH_BALANCE')
+  assert.equal(concurrent.filter((result) => result.status === 'fulfilled').length, 2)
 
+  const listed = await accountService.list({ provider: 'wechat-mini', subjectHash })
+  const current = listed.accounts.find((account) => account.accountId === cash.accountId)
+  assert.equal(current.bookBalanceMinor, '-2601')
+  assert.equal(current.displayBalanceMinor, '1000', '资产显示余额取快照，不随流水变化')
 })
 
 test('manual transaction update and permanent delete recalculate balances and statistics', { skip: !hasDatabase }, async () => {
@@ -1199,7 +1222,7 @@ test('refunds credit accounts and reduce expense statistics without becoming inc
   assert.deepEqual(firstPage.summary, { incomeMinor: '0', expenseMinor: '700', netIncomeMinor: '-700' })
   const firstStats = await transactionService.statistics({ provider: 'wechat-mini', subjectHash, data: { month: '2026-08' } })
   assert.equal(firstStats.expenseCategories[0].amountMinor, '700')
-  assert.equal((await accountService.list({ provider: 'wechat-mini', subjectHash })).accounts[0].bookBalanceMinor, '1300')
+  assert.equal((await accountService.list({ provider: 'wechat-mini', subjectHash })).accounts[0].bookBalanceMinor, '-700')
   await assert.rejects(transactionService.create({
     provider: 'wechat-mini', subjectHash,
     data: {
@@ -1400,7 +1423,8 @@ test('dashboard returns net worth, month summary, cash-flow trend and recent for
     subjectHash,
     data: { month: '2026-08' }
   })
-  assert.equal(dashboard.netWorthMinor, '960')
+  assert.equal(dashboard.netWorthMinor, '900', '资产净资产取快照余额，流水只作明细')
+  assert.equal(dashboard.accounts[0].bookBalanceMinor, '60')
   assert.equal(dashboard.summaryScope, 'month')
   assert.equal(dashboard.summary.incomeMinor, '100')
   assert.equal(dashboard.summary.expenseMinor, '40')
@@ -1412,7 +1436,7 @@ test('dashboard returns net worth, month summary, cash-flow trend and recent for
   assert.equal(dashboard.cashFlowTrend[5].incomeHeightPermille, 1000)
   assert.equal(dashboard.cashFlowTrend[5].expenseHeightPermille, 400)
   assert.equal(dashboard.accounts.length, 1)
-  assert.equal(dashboard.recentTransactions.length, 3)
+  assert.equal(dashboard.recentTransactions.length, 2)
 
   const statistics = await transactionService.statistics({
     provider: 'wechat-mini',
@@ -1465,10 +1489,11 @@ test('首页累计收支跨年份且独立于趋势月份，退款、转账、�
   assert.equal(all.summaryScope, 'all')
   assert.deepEqual(all.summary, { incomeMinor: '600', expenseMinor: '190', netIncomeMinor: '410' })
   assert.deepEqual(differentMonth.summary, all.summary, '累计不随月份或最近六个月窗口缩小')
-  assert.equal(all.netWorthMinor, '1380')
+  assert.equal(all.netWorthMinor, '900', '资产净资产取创建时快照，不随流水变化')
   assert.equal(differentMonth.netWorthMinor, all.netWorthMinor)
-  assert.equal(all.cashFlowTrend[5].incomeMinor, '100')
-  assert.equal(all.cashFlowTrend[5].expenseMinor, '40')
+  assert.equal(all.cashFlowTrend.at(-1).month, '2026-08')
+  assert.equal(all.cashFlowTrend.at(-1).incomeMinor, '100')
+  assert.equal(all.cashFlowTrend.at(-1).expenseMinor, '40')
   const monthly = await transactionService.dashboard({ ...context, data: { month: '2026-08' } })
   const statistics = await transactionService.statistics({ ...context, data: { month: '2026-08' } })
   assert.deepEqual(monthly.summary, { incomeMinor: '100', expenseMinor: '40', netIncomeMinor: '60' })
@@ -1562,7 +1587,7 @@ test('独立趋势终点与历史月统计使用同一MySQL快照并隔离其他
   assert.equal(result.summary.incomeMinor, '0')
   assert.equal(result.cashFlowTrend.at(-1).incomeMinor, '100')
   assert.equal(result.trendEndMonth, '2026-09')
-  assert.doesNotMatch(statements.join('\n'), /FROM catledger_accounts/)
+  assert.ok(statements.some(sql => typeof sql === 'string' && sql.includes('FROM catledger_accounts')), '统计页负债卡与账户列表共用同一只读快照')
   const fresh = await transactionService.statistics(context)
   assert.equal(fresh.cashFlowTrend.at(-1).incomeMinor, '300')
 })

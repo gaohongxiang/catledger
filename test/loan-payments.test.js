@@ -29,7 +29,8 @@ test('实际借还复用总账：守恒、防重、版本、整组撤销与关�
     async function totals() {
       const [[row]] = await lab.owner.execute(`SELECT COALESCE(SUM(IF(source_account_id=?, -CAST(amount_minor AS SIGNED),0)+IF(destination_account_id=?,amount_minor,0)),0) AS asset,
         COALESCE(SUM(IF(type='expense',amount_minor,0)),0) AS expense FROM catledger_transactions WHERE uid=? AND deleted_at IS NULL`, [assetAccountId,assetAccountId,identity.uid])
-      return { asset: String(row.asset), expense: String(row.expense) }
+      const [[account]] = await lab.owner.execute('SELECT snapshot_balance_minor AS snapshot FROM catledger_accounts WHERE uid=? AND account_id=?', [identity.uid, assetAccountId])
+      return { asset: String(BigInt(account.snapshot || '0') + BigInt(row.asset)), expense: String(row.expense) }
     }
     let payment
     await t.test('100000=80000+18000+2000；同键重放和只读核实不重复扣款，结清只影响明确分配的贷款', async () => {
@@ -114,9 +115,8 @@ test('实际借还复用总账：守恒、防重、版本、整组撤销与关�
       assert.equal(inserts, 2)
       assert.equal((await api('loans.get', { loanId: loan.loanId })).loan.version, 4)
       assert.deepEqual(await totals(), { asset: '900000', expense: '20000' })
-      await assert.rejects(api('transactions.commandResult', { requestId: payload.requestId, commandAction: 'loans.record' }), { publicCode: 'OPERATION_UNCONFIRMED' })
-      const cash = await account('cash', '9999', '合成现金不足')
-      await assert.rejects(api('loans.record', { ...payload, requestId: randomUUID(), assetAccountId: cash }), { publicCode: 'INSUFFICIENT_CASH_BALANCE' })
+      const failedReceipt = await api('transactions.commandResult', { requestId: payload.requestId, commandAction: 'loans.record' })
+      assert.equal(failedReceipt.found, false); assert.equal(failedReceipt.result, null)
       assert.equal((await api('loans.get', { loanId: loan.loanId })).loan.version, 4)
       const firstPage = await api('loans.payments', { loanId: loan.loanId, pageSize: 1 })
       assert.equal(firstPage.items.length, 1); assert.ok(firstPage.nextCursor)

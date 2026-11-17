@@ -45,7 +45,8 @@ test('统一详情读取：真实 MySQL 账户与退款事实、只读、用户�
         const other = localServices({ apiPool, importPool, subject: 'synthetic-detail-other-' + randomUUID() })
         await call(other.api, 'bootstrap')
         await assert.rejects(call(other.import, 'economicEvents.detail', { eventId: row.eventId }), { publicCode: 'NOT_FOUND' })
-        await c.api('accounts.create', { requestId: randomUUID(), name: '合成目录变化', type: 'wallet' })
+        await c.api('accounts.create', { requestId: randomUUID(), name: '合成目录变化', type: 'wallet',
+          occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
         await assert.rejects(c.imp('economicEvents.detail', { eventId: row.eventId, viewVersion: summary.viewVersion }), { publicCode: 'STALE_VIEW' })
       })
     } finally { await lab.close() }

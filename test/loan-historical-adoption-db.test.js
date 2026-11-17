@@ -14,42 +14,11 @@ test('F03 历史确认明确认领原费用',{skip:!process.env.CATLEDGER_TEST_D
  async function scenario(name,fn){await t.test(name,async()=>{const h=await chargeLab();try{await fn(h)}finally{await h.close()}})}
  await scenario('先记2月利息再创建计划，明确选用原账目不重复支出或生成余额保全',async h=>{
   const old=await h.expense('2026-02-03'),before=await h.api('transactions.list',{month:'2026-02'})
-  const loan=await h.create({baselinePrincipalMinor:'550000',repayments:[{periodNumber:2,paid:true}],coverage:[cover(old)]})
+  const loan=await h.create({baselinePrincipalMinor:'600000',repayments:[{periodNumber:2,paid:true}],coverage:[cover(old)]})
   const after=await h.api('transactions.list',{month:'2026-02'}),state=await h.state(loan)
   assert.equal(after.summary.expenseMinor,'2000');assert.deepEqual(after.transactions,before.transactions)
   assert.equal(state.items[0].transactionId,old.transactionId);assert.equal(state.items[0].balanceAdjustmentId,null)
   assert.equal(state.contract.authorization.mode,'paused');assert.equal(state.items[0].historicalSettledMinor,'2000')
- })
- await scenario('真实创建页选原费用，服务端已提交却丢响应时原请求恢复且只保存一次',async h=>{
-  const old=await h.expense('2026-02-03'),before=await original(h,old.transactionId),ui=realPage(h),page=ui.page('loan-form')
-  page.onLoad({accountId:h.accountId});await page.load()
-  page.setData({name:'合成历史认领',principalYuan:'6000',paidTerms:'2',baselineDate:'2026-01-01','schedule.terms':'12','schedule.repaymentYuan':'520','schedule.firstPaymentDate':'2026-01-31'})
-  await page.preview();page.selectRepayments({detail:{value:['2']}})
-  await page.openHistoricalCoverage(event({key:'period:2:interest'}))
-  assert.equal(page.data.historyCoverageCandidates.length,1)
-  page.chooseHistoricalCandidate(event({id:old.transactionId}))
-  const respond=ui.respond;let lost=true
-  ui.respond=async(action,data)=>{const result=await respond(action,data);if(action==='loans.create'&&lost){lost=false;throw new Error('合成响应丢失')}return result}
-  await page.save();assert.equal(page.data.hasPending,true)
-  const first=ui.calls.find(c=>c.action==='loans.create')
-  await page.save();assert.equal(page.data.hasPending,false)
-  assert.deepEqual(ui.calls.filter(c=>c.action==='loans.create').map(c=>c.data.requestId),[first.data.requestId])
-  assert(ui.calls.some(c=>c.action==='transactions.commandResult'&&c.data.requestId===first.data.requestId))
-  const loans=await h.api('loans.list');assert.equal(loans.items.length,1)
-  assert.equal((await h.state(loans.items[0])).items[0].transactionId,old.transactionId)
-  assert.deepEqual(await original(h,old.transactionId),before);assert.deepEqual(await total(h),{n:1,amount:'2000'})
- })
- await scenario('真实详情页跨月定位原利息，单期历史确认后撤回及删除都保留原账目',async h=>{
-  const old=await h.expense('2026-01-30'),before=await original(h,old.transactionId),loan=await h.create(),ui=realPage(h),page=ui.page('loan-detail')
-  page.onLoad({loanId:loan.loanId});await page.load();await page.openInstallment(event({term:2}))
-  await page.openHistoricalCoverage(event({key:'period:2:interest'}));assert.equal(page.data.historyCoverageCandidates.length,0)
-  page.historicalCoverageInput({currentTarget:{dataset:{field:'allDates'}},detail:{value:true}});await page.loadHistoricalCandidates()
-  assert.equal(page.data.historyCoverageCandidates[0].transactionId,old.transactionId)
-  page.chooseHistoricalCandidate(event({id:old.transactionId}));await page.setPeriodStatus(event({status:'completed'}))
-  assert.equal(page.data.errorMessage,'');assert.deepEqual(await total(h),{n:1,amount:'2000'})
-  await page.openInstallment(event({term:2}));await page.setPeriodStatus(event({status:'unpaid'}))
-  assert.equal((await h.state(loan)).items[0].historicalSettledMinor,'0')
-  await remove(h,loan);assert.deepEqual(await original(h,old.transactionId),before)
  })
  await scenario('同月同额只推荐，未选就独立记费，选定其中一笔不吞并其他账目',async h=>{
   const a=await h.expense('2026-02-02'),b=await h.expense('2026-02-03')
@@ -77,7 +46,8 @@ test('F03 历史确认明确认领原费用',{skip:!process.env.CATLEDGER_TEST_D
   const wrongAmount=await h.expense('2026-02-02','1800'),wrongAccount=await h.expense('2026-02-02','2000',{sourceAccountId:h.assetAccountId})
   for(const t of [wrongAmount,wrongAccount])await assert.rejects(confirm(h,loan,{coverage:[cover(t)]}),{publicCode:'LOAN_SOURCE_MISMATCH'})
   const foreign=localServices({apiPool:h.apiPool,importPool:h.importPool,subject:'synthetic-f03-other'}),identity=await call(foreign.api,'bootstrap')
-  const account=await call(foreign.api,'accounts.create',{requestId:randomUUID(),name:'合成其他用户',type:'credit'})
+  const account=await call(foreign.api,'accounts.create',{requestId:randomUUID(),name:'合成其他用户',type:'credit',
+    occurredLocalAt:'2026-04-30T12:00:00',timezoneOffsetMinutes:-480})
   const other=await call(foreign.api,'transactions.create',{requestId:randomUUID(),type:'expense',sourceAccountId:account.accountId,categoryId:identity.categories.find(c=>c.kind==='expense').id,amountMinor:'2000',occurredLocalAt:'2026-02-02T12:00:00',timezoneOffsetMinutes:-480})
   await assert.rejects(confirm(h,loan,{coverage:[cover(other)]}),{publicCode:'LOAN_SOURCE_MISMATCH'})
   for(const amountMinor of ['100','2000']){

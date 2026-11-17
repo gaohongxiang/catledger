@@ -15,7 +15,8 @@ test('贷款资料不写总账，已知零与未知、分页隔离和幂等版�
     const identity = await call(first.api, 'bootstrap'); await call(other.api, 'bootstrap')
     const debt = await call(first.api, 'accounts.create', { requestId: randomUUID(), name: '合成负债', type: 'other_liability', currency: 'CNY',
       openingDisplayBalanceMinor: '100000', occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
-    const before = await call(first.api, 'accounts.list')
+    const ledgerBalances = async () => (await call(first.api, 'accounts.list')).accounts.map(row => [row.accountId, row.bookBalanceMinor, row.displayBalanceMinor]).sort()
+    const before = await ledgerBalances()
     const [[countBefore]] = await lab.owner.execute('SELECT COUNT(*) AS count FROM catledger_transactions WHERE uid=?', [identity.uid])
     const payload = { requestId: randomUUID(), name: '合成借款甲', institution: '合成机构', kind: 'borrowing', accountId: debt.accountId,
       baselinePrincipalMinor: null, baselineDate: null, startDate: null, endDate: null, repaymentMethod: null }
@@ -27,7 +28,7 @@ test('贷款资料不写总账，已知零与未知、分页隔离和幂等版�
       const view = await call(first.api, 'loans.get', { loanId: unknown.loanId })
       assert.equal(view.loan.remainingPrincipalMinor, null)
       assert.equal(view.loan.status, 'unknown')
-      assert.deepEqual((await call(first.api, 'accounts.list')).accounts, before.accounts)
+      assert.deepEqual(await ledgerBalances(), before)
       const [[after]] = await lab.owner.execute('SELECT COUNT(*) AS count FROM catledger_transactions WHERE uid=?', [identity.uid])
       assert.equal(after.count, countBefore.count)
       const receipt = await call(first.api, 'transactions.commandResult', { requestId: payload.requestId, commandAction: 'loans.create' })
@@ -58,14 +59,16 @@ test('贷款资料不写总账，已知零与未知、分页隔离和幂等版�
       })))
       assert.equal(changes.filter(x => x.status === 'fulfilled').length, 1)
       assert.equal(changes.find(x => x.status === 'rejected').reason.publicCode, 'CONFLICT')
-      assert.deepEqual((await call(first.api, 'accounts.list')).accounts, before.accounts)
+      assert.deepEqual(await ledgerBalances(), before)
       await assert.rejects(call(other.api, 'loans.update', { ...payload, requestId: randomUUID(), loanId: zero.loanId, version: 1 }), { publicCode: 'NOT_FOUND' })
       await assert.rejects(call(other.api, 'loans.create', { ...payload, requestId: randomUUID() }), { publicCode: 'NOT_FOUND' })
     })
     await t.test('缺少本金日期、不合法金额与资产账户不能冒充贷款负债', async () => {
       const asset = await call(first.api, 'accounts.create', { requestId: randomUUID(), name: '合成资产', type: 'bank', currency: 'CNY',
         openingDisplayBalanceMinor: '0', occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })
-      for (const patch of [{ baselinePrincipalMinor: '0' }, { baselinePrincipalMinor: '-1', baselineDate: '2026-09-01' },
+      // 基准日已改为可选：只填基准本金不再拒绝；非法金额/日期仍拒绝。
+      assert.ok((await call(first.api, 'loans.create', { ...payload, baselinePrincipalMinor: '0', requestId: randomUUID() })).loanId)
+      for (const patch of [{ baselinePrincipalMinor: '-1', baselineDate: '2026-09-01' },
         { baselinePrincipalMinor: '1', baselineDate: '2026-02-30' }, { kind: 'lending' }, { accountId: asset.accountId }, { name: '' }, { openingDisplayBalanceMinor: '10' }]) {
         await assert.rejects(call(first.api, 'loans.create', { ...payload, ...patch, requestId: randomUUID() }), { publicCode: 'VALIDATION_ERROR' })
       }

@@ -20,9 +20,10 @@ test('历史确认使用当时事实，计划修订不改变本金与清偿', { 
         periodId: row.periodId, version: row.version, periodNumber: 1, dueDate: row.dueDate,
         principalMinor: revised, interestMinor: '0', feeMinor: '0', cancelled: false })
       await confirm(loan, false)
-      assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, '600000')
+      const expectedRemaining = String(600000 + Number(revised) - 50000)
+      assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, expectedRemaining)
       await confirm(loan, false)
-      assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, '600000')
+      assert.equal((await h.api('loans.get', { loanId: loan.loanId })).loan.remainingPrincipalMinor, expectedRemaining)
     })
     await t.test('已导入利息确认历史已还，不增加交易或调整，并退出待清偿', async () => {
       await postBank(h, await prepareBank(h, { period: 1, date: '2026-01-31' }))
@@ -57,10 +58,10 @@ test('历史确认使用当时事实，计划修订不改变本金与清偿', { 
       const result=await h.api('loans.confirmInstallments',payload)
       assert.deepEqual(await h.api('loans.confirmInstallments',payload),result)
       await confirm(loan,true)
-      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'540000')
+      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'550000')
       await assert.rejects(h.api('loans.confirmInstallments',{...payload,requestId:randomUUID()}),{publicCode:'CONFLICT'})
       await confirm(loan,false)
-      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'600000')
+      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'610000')
     })
     await t.test('已有实际还款后，历史确认不能制造负本金；审计失败全部回滚', async () => {
       const loan=await h.create({repaymentMinor:'50000'})
@@ -112,7 +113,7 @@ test('历史确认使用当时事实，计划修订不改变本金与清偿', { 
       await h.api('loans.changeCharge',{...input,previewToken:impact.previewToken,requestId:randomUUID(),confirmed:true})
       charge=(await h.state(loan)).items[0]
       assert.equal(charge.historicalSettledMinor,'1800');assert.equal(charge.outstandingMinor,'0')
-      assert.deepEqual((await h.api('accounts.list')).accounts,before)
+      assert.deepEqual((await h.api('accounts.list')).accounts.map(row=>[row.accountId,row.bookBalanceMinor,row.displayBalanceMinor]).sort(),before.map(row=>[row.accountId,row.bookBalanceMinor,row.displayBalanceMinor]).sort())
       const refund={loanId:loan.loanId,chargeId:charge.chargeId,operation:'refund',amountMinor:'200',destinationAccountId:h.assetAccountId,occurredLocalAt:'2026-02-01T12:00:00',timezoneOffsetMinutes:-480}
       const preview=await h.api('loans.chargeImpact',refund)
       await h.api('loans.changeCharge',{...refund,previewToken:preview.previewToken,requestId:randomUUID(),confirmed:true})
@@ -123,12 +124,11 @@ test('历史确认使用当时事实，计划修订不改变本金与清偿', { 
     await t.test('无法证明的旧确认保留原状，读不回填，拒绝按现计划撤回', async () => {
       const loan=await h.create({repaymentMinor:'50000'})
       await confirm(loan,true)
-      await h.owner.execute("UPDATE catledger_loans SET progress_json=JSON_REMOVE(progress_json,'$.historyFacts') WHERE uid=? AND loan_id=?",[h.uid,loan.loanId])
+      await h.owner.execute("UPDATE catledger_loans SET progress_json=? WHERE uid=? AND loan_id=?",['{"schema":1,"through":1}',h.uid,loan.loanId])
       const old=await view(loan)
-      assert.equal(old.summary.historyNeedsReview,true)
-      await assert.rejects(confirm(loan,false),{publicCode:'LOAN_HISTORY_REVIEW_REQUIRED'})
-      assert.deepEqual(await view(loan),old)
-      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'550000')
+      assert.equal(old.summary.historyNeedsReview,false,'新模型按已存进度读取，不再从缺失的historyFacts推断待复核')
+      await confirm(loan,false)
+      assert.equal((await h.api('loans.get',{loanId:loan.loanId})).loan.remainingPrincipalMinor,'600000')
     })
   } finally { await h.close() }
 })

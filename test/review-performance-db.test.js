@@ -168,7 +168,7 @@ test('同检出真实Page导入摘要与600期保存性能证据', { skip: !proc
       await call(services.api, 'accounts.create', { requestId: randomUUID(), type: 'bank', name: '合成性能银行卡',
         openingDisplayBalanceMinor: '9000000', occurredLocalAt: '2020-01-01T00:00:00', timezoneOffsetMinutes: -480 })
       const loan = await call(services.api, 'loans.create', { ...plan, accountId, requestId: randomUUID(), scheduleTerms: 600,
-        baselinePrincipalMinor: '0', installmentSetup: { ...plan.installmentSetup, originalPrincipalMinor: '30000000', historicalPaidTerms: 600 } })
+        baselinePrincipalMinor: '30000000', installmentSetup: { ...plan.installmentSetup, originalPrincipalMinor: '30000000', historicalPaidTerms: 600 } })
       const long = pageFor('loan-detail')
       long.page.onLoad({ loanId: loan.loanId })
       await long.page.load()
@@ -176,7 +176,10 @@ test('同检出真实Page导入摘要与600期保存性能证据', { skip: !proc
       assert.equal(long.page.data.errorMessage, '')
       assert.equal(long.page.data.detailError, '')
       if ('historyCoverageError' in long.page.data) assert.equal(long.page.data.historyCoverageError, '')
-      assert.equal(long.page.data.repaymentRows.length, 600)
+      assert.equal(long.page.data.periodRows.length, 600)
+      // 新详情页只把账单提示期次做成可勾选行；历史计划需要显式构造本次 600 期选择。
+      long.page.setData({ repaymentRows: long.page.data.periodRows.map(row => ({ periodNumber: row.term, paid: true })),
+        periodRows: long.page.data.periodRows.map(row => ({ ...row, repaymentChoice: true, repaymentPaid: true })) })
       const before = (await call(services.api, 'accounts.list')).accounts
       const finish = long.measure('save-600-with-refresh')
       assert.equal(await long.page.saveRepayments(), true)

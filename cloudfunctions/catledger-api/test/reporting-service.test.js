@@ -111,7 +111,7 @@ test('统计允许独立趋势终点，默认兼容原月份且拒绝无效终�
   assert.equal(result.daily[0].date, '2025-01-01')
   assert.deepEqual(result.cashFlowTrend.map(row => row.month), ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'])
   assert.equal(h.calls.filter(sql => sql === 'START TRANSACTION READ ONLY').length, 1)
-  assert.doesNotMatch(h.calls.join('\n'), /FROM catledger_accounts/)
+  assert.ok(h.calls.some(sql => typeof sql === 'string' && sql.includes('FROM catledger_accounts')), '统计页负债卡与账户列表共用同一只读快照')
   assert.equal((await h.service.statistics({ ...context, data: { month: '2025-01' } })).trendEndMonth, '2025-01')
   for (const trendEndMonth of ['2026-13', 'invalid', null]) {
     await assert.rejects(h.service.statistics({ ...context, data: { month: '2025-01', trendEndMonth } }), { publicCode: 'VALIDATION_ERROR' })

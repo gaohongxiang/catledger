@@ -6,7 +6,8 @@ async function setup({ apiPool, importPool, count = 2, ambiguous = false, refund
   const services = localServices({ apiPool, importPool, subject: subject || 'synthetic-pair-' + randomUUID(), logger })
   const api = (action, data) => call(services.api, action, data), imp = (action, data) => call(services.import, action, data)
   const user = await api('bootstrap')
-  const accountId = existingAccountId || (await api('accounts.create', { requestId: randomUUID(), name: '合成配对信用卡', type: 'credit' })).accountId
+  const accountId = existingAccountId || (await api('accounts.create', { requestId: randomUUID(), name: '合成配对信用卡', type: 'credit',
+    occurredLocalAt: '2026-09-01T00:00:00', timezoneOffsetMinutes: -480 })).accountId
   const prefix = randomUUID(), direction = refund ? '收入' : '支出'
   const time = index => times ? times[index] : new Date(Date.UTC(2026, 8, 1, 12, ambiguous ? 0 : index)).toISOString().slice(0, 19).replace('T', ' ')
   const contents = [Buffer.from(['微信支付账单明细,,,,,,,,,,,',

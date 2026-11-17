@@ -16,7 +16,7 @@ test('A5 集成闭环：历史、范围、暂停、撤销重放、原子依赖�
    const view=await h.state(loan),fee=view.items.find(i=>i.chargeKey==='period:2:interest')
    assert.equal(fee.state,'baseline');assert.equal(fee.transactionId,null);assert.equal(view.recordedMinor,'0')
    const source=await h.api('loans.installment',{loanId:loan.loanId,periodNumber:2})
-   assert.equal(source.sources.length,1);assert.equal(source.sources[0].active,true);assert.equal(source.period.complete,false)
+   assert.equal(source.sources.length,1);assert.equal(source.sources[0].active,true);assert.equal(source.period.complete,true,'账单锚点使该期显示为已到期事实，但不写入任何交易')
    const [[total]]=await h.owner.execute("SELECT COUNT(*) n FROM catledger_transactions WHERE uid=? AND type='expense'",[h.uid]);assert.equal(Number(total.n),0)
    await assert.rejects(change(loan,fee,'suppress'),{publicCode:'LOAN_TRANSACTION_LOCKED'})
    const impact=await h.imp('financeUpdates.undoImpact',{updateId:update.updateId})

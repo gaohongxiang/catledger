@@ -12,7 +12,7 @@ test('逐期简化：第6期接入、第8期补漏、原月费用防重与余额
    const sixth=await prepareBank(h,{period:6,date:'2026-06-30'});await postBank(h,sixth)
    const source=(await h.api('loans.installmentSources',{})).items[0],before=await accounts()
    const repayments=Array.from({length:6},(_,i)=>({periodNumber:i+1,paid:i!==2}))
-   const input={...h.plan,accountId:h.accountId,baselinePrincipalMinor:'350000',sourceItemId:source.itemId,repayments,requestId:randomUUID()}
+   const input={...h.plan,accountId:h.accountId,baselinePrincipalMinor:'600000',sourceItemId:source.itemId,repayments,requestId:randomUUID()}
    loan=await h.api('loans.create',input);assert.deepEqual(await h.api('loans.create',input),loan)
    assert.deepEqual(await accounts(),before);assert.equal(await expense(),10000n)
    const result=await view();assert.equal(result.summary.paidPeriods,5);assert.equal(result.items[2].complete,false);assert.equal(result.items[5].complete,true)
@@ -76,7 +76,7 @@ test('逐期简化：第6期接入、第8期补漏、原月费用防重与余额
    assert.deepEqual(await accounts(),partial);assert.equal((await view()).items[10].complete,false)
   })
   await t.test('首期历史选择只补逐期费用，不推定计划的一次性手续费；现金新建仍可到账',async()=>{
-   const before=await accounts(),amount=await expense(),history=await h.api('loans.create',{...h.plan,requestId:randomUUID(),accountId:h.accountId,feeUpfrontMinor:'10000',baselinePrincipalMinor:'500000',repayments:[{periodNumber:1,paid:true},{periodNumber:2,paid:true}]})
+   const before=await accounts(),amount=await expense(),history=await h.api('loans.create',{...h.plan,requestId:randomUUID(),accountId:h.accountId,feeUpfrontMinor:'10000',baselinePrincipalMinor:'600000',repayments:[{periodNumber:1,paid:true},{periodNumber:2,paid:true}]})
    assert.equal(await expense()-amount,4000n);assert.deepEqual(await accounts(),before)
    assert.equal((await h.state(history)).items.filter(i=>i.chargeKey==='upfront:fee').length,0)
    await h.api('loans.confirmInstallments',{requestId:randomUUID(),loanId:history.loanId,version:1,repayments:[{periodNumber:1,paid:false}]});assert.equal(await expense()-amount,2000n);assert.deepEqual(await accounts(),before)
@@ -87,7 +87,7 @@ test('逐期简化：第6期接入、第8期补漏、原月费用防重与余额
   })
   await t.test('旧历史一次费和回执保留，取消首期成对撤回，重新勾选不再推定一次费',async()=>{
    const before=await accounts(),amount=await expense()
-   const input={...h.plan,requestId:randomUUID(),accountId:h.accountId,feeUpfrontMinor:'10000',baselinePrincipalMinor:'550000',repayments:[{periodNumber:1,paid:true}]}
+   const input={...h.plan,requestId:randomUUID(),accountId:h.accountId,feeUpfrontMinor:'10000',baselinePrincipalMinor:'600000',repayments:[{periodNumber:1,paid:true}]}
    const history=await h.api('loans.create',input),contract=(await h.state(history)).contract
    // 合成旧版已保存事实：首期一次费、余额保全及历史结清金额同时存在。
    const transactionId=randomUUID(),adjustmentId=randomUUID(),chargeId=randomUUID(),provenance=JSON.stringify({kind:'loan',loanIds:[history.loanId]})
@@ -126,12 +126,12 @@ test('逐期简化：第6期接入、第8期补漏、原月费用防重与余额
    }finally{await h.owner.execute('UPDATE catledger_categories SET archived_at=NULL WHERE uid=? AND category_id=?',[h.uid,h.categoryId])}
   })
   await t.test('旧36期全部展示且一次保存，第21期可取消；息费只补所选35期，余额与重试幂等',async()=>{
-   const historical=await h.create({scheduleTerms:36,baselinePrincipalMinor:'0',installmentSetup:{...h.plan.installmentSetup,originalPrincipalMinor:'1800000',historicalPaidTerms:36}})
+   const historical=await h.create({scheduleTerms:36,baselinePrincipalMinor:'1800000',installmentSetup:{...h.plan.installmentSetup,originalPrincipalMinor:'1800000',historicalPaidTerms:0}})
    const first=await h.api('loans.installments',{loanId:historical.loanId,pageSize:20})
-   assert.equal(first.items.length,20);assert.equal(first.summary.repaymentPrompts.length,36)
+   assert.equal(first.items.length,20);assert.equal(first.summary.repaymentPrompts.length,0,'无账单时只逐期展示，不主动提示')
    const next=await h.api('loans.installments',{loanId:historical.loanId,pageSize:20,cursor:first.nextCursor})
-   assert.equal(next.items[0].periodNumber,21);assert.equal(next.summary.repaymentPrompts.length,36)
-   const before=await accounts(),amount=await expense(),repayments=first.summary.repaymentPrompts.map(r=>({periodNumber:r.periodNumber,paid:r.periodNumber!==21}))
+   assert.equal(next.items[0].periodNumber,21);assert.equal(next.summary.repaymentPrompts.length,0)
+   const before=await accounts(),amount=await expense(),repayments=[...first.items,...next.items].map(r=>({periodNumber:r.periodNumber,paid:r.periodNumber!==21}))
    const input={requestId:randomUUID(),loanId:historical.loanId,version:first.loanVersion,repayments}
    const result=await h.api('loans.confirmInstallments',input);assert.deepEqual(await h.api('loans.confirmInstallments',input),result)
    assert.deepEqual(await accounts(),before);assert.equal(await expense()-amount,70000n)

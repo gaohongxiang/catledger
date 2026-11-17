@@ -100,7 +100,7 @@ test('分类自动化隔离MySQL：名称迁移、实际解析、旧草稿、记
         assert.deepEqual(rows.map(r => r.categoryId), ['food__meal', 'food__drink', 'food__snack', 'transport__public', 'medical__medicine', null, null].map(key => key && c.categories.get(key).id))
         assert.equal(rows[0].categoryName, '餐饮 / 美食')
         assert.equal(rows[4].categoryName, '医疗 / 药品')
-        assert.equal((await ledger(c)).length, 1, '整理不应提前写入交易（只有账户开户余额校正）')
+        assert.equal((await ledger(c)).length, 0, '整理不应提前写入交易（期初余额已改为账户快照）')
         await assert.rejects(other.imp('economicEvents.list', { updateId: update.updateId }), { publicCode: 'NOT_FOUND' })
       })
 
