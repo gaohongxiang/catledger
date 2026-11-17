@@ -524,6 +524,7 @@ function createAccountDetailPage(dependencies) {
   },
 
   stopBubble: function () {},
+
   toggleDebtHint: function () { this.setData({ debtHintOpen: !this.data.debtHintOpen }) },
   closeDebtHint: function () { this.setData({ debtHintOpen: false }) },
   bindBalance: function (event) { this.setData({ balanceYuan: event.detail.value }) },
@@ -551,25 +552,15 @@ function createAccountDetailPage(dependencies) {
     const mode = event.currentTarget.dataset.mode
     const account = this.data.account
     if (!account || account.nature !== 'liability' || this.data.saving) return
-    if (mode === this.data.debtMode && !this.data.pendingDebtMode) {
-      // 默认就是「按额度」但额度未填时，再点一次应直接进入额度录入，而不是无反应。
-      if (mode === 'available' && (account.creditLimitMinor == null || account.availableLimitMinor == null)) {
-        return this.startEditBilling({ currentTarget: { dataset: { field: account.creditLimitMinor == null ? 'creditLimit' : 'availableLimit' } } })
-      }
-      return
-    }
+    if (mode === this.data.debtMode && !this.data.pendingDebtMode) return
     if (mode === 'available') {
       if (account.creditLimitMinor == null || account.availableLimitMinor == null) {
-        this._debtModeBeforeEdit = this.data.debtMode
-        this.setData({ debtMode: 'available', pendingDebtMode: 'available', debtModeHint: '按额度：请填写信用额度和可用额度后生效' })
-        return this.startEditBilling({ currentTarget: { dataset: { field: account.creditLimitMinor == null ? 'creditLimit' : 'availableLimit' } } })
+        this.setData({ debtMode: 'available', pendingDebtMode: 'available', editingBilling: '', billingFieldError: '', debtModeHint: '按额度：请填写信用额度和可用额度后生效' })
       }
       return
     }
     if (!account.hasStatementData) {
-      this._debtModeBeforeEdit = this.data.debtMode
-      this.setData({ debtMode: 'statement', pendingDebtMode: 'statement', debtModeHint: '按账单：请录入最近账单后生效' })
-      return this.startEditBilling({ currentTarget: { dataset: { field: 'statementDue' } } })
+      this.setData({ debtMode: 'statement', pendingDebtMode: 'statement', editingBilling: '', billingFieldError: '', debtModeHint: '按账单：请录入最近账单后生效' })
     }
   },
 
