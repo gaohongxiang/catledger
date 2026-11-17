@@ -1,4 +1,5 @@
 const money = require('../../utils/money')
+const { isAsset, isLiability } = require('../../utils/account-capabilities')
 const { presentTotals } = require('../../utils/net-worth-present')
 
 const TYPE_LABELS = Object.freeze({
@@ -58,7 +59,7 @@ function usedLimitText(account) {
 function decorateAccount(account) {
   // 资产快照由后端保证非负；旧的负账面余额不再作为“待校正”展示。
   const needsCorrection = false
-  if (account.nature === 'liability') {
+  if (isLiability(account)) {
     const debtMinor = account.debtMinor == null ? null : String(account.debtMinor)
     const debtUnknown = debtMinor == null
     const hasDebt = debtUnknown ? false : debtMinor !== '0' && !isNegative(debtMinor)
@@ -120,8 +121,8 @@ function buildAccountsView(accounts, totals) {
       return av > bv ? -1 : 1
     }
   }
-  const assets = active.filter(function (account) { return account.nature === 'asset' }).sort(byAmountDesc('displayBalanceMinor'))
-  const liabilities = active.filter(function (account) { return account.nature === 'liability' }).sort(byAmountDesc('debtMinor'))
+  const assets = active.filter(function (account) { return isAsset(account) }).sort(byAmountDesc('displayBalanceMinor'))
+  const liabilities = active.filter(function (account) { return isLiability(account) }).sort(byAmountDesc('debtMinor'))
   // 合计一律走共享展示层 presentTotals（后端 accountTotals 的唯一真源），前端不再自己累加，
   // 也与首页净值卡同一套格式与「其中利息」口径。
   const sum = presentTotals(totals)
