@@ -551,7 +551,13 @@ function createAccountDetailPage(dependencies) {
     const mode = event.currentTarget.dataset.mode
     const account = this.data.account
     if (!account || account.nature !== 'liability' || this.data.saving) return
-    if (mode === this.data.debtMode && !this.data.pendingDebtMode) return
+    if (mode === this.data.debtMode && !this.data.pendingDebtMode) {
+      // 默认就是「按额度」但额度未填时，再点一次应直接进入额度录入，而不是无反应。
+      if (mode === 'available' && (account.creditLimitMinor == null || account.availableLimitMinor == null)) {
+        return this.startEditBilling({ currentTarget: { dataset: { field: account.creditLimitMinor == null ? 'creditLimit' : 'availableLimit' } } })
+      }
+      return
+    }
     if (mode === 'available') {
       if (account.creditLimitMinor == null || account.availableLimitMinor == null) {
         this._debtModeBeforeEdit = this.data.debtMode
