@@ -13,7 +13,8 @@ const installmentSource = require('../../services/installment-source-model')
 // 负债账户当前实际采用的欠款口径：可用额度快照更新时按额度，否则按账单/分期。
 function debtModeOf(account) {
   if (!account || account.nature !== 'liability' || account.type !== 'credit') return 'statement'
-  if (account.creditLimitMinor == null || account.availableLimitMinor == null) return 'statement'
+  // 信用卡默认展示「按额度」；额度未填写时提示补充，实际欠款仍由后端按可用数据兜底。
+  if (account.creditLimitMinor == null || account.availableLimitMinor == null) return 'available'
   const statementAt = Date.parse(String(account.statementAsofAt || '').replace(' ', 'T'))
   const snapshotAt = Date.parse(String(account.snapshotAsofAt || '').replace(' ', 'T'))
   if (!Number.isFinite(statementAt)) return 'available'
@@ -21,10 +22,12 @@ function debtModeOf(account) {
   return 'statement'
 }
 
-function debtModeHintOf(mode) {
-  return mode === 'available'
-    ? '按额度：信用额度 − 可用额度 + 未出账利息/费用'
-    : '按账单：本期应还 + 未来未到期分期本息'
+function debtModeHintOf(mode, account) {
+  if (mode === 'available') {
+    if (!account || account.type !== 'credit' || account.creditLimitMinor == null || account.availableLimitMinor == null) return '按额度：请填写信用额度和可用额度后生效'
+    return '按额度：信用额度 − 可用额度 + 未出账利息/费用'
+  }
+  return '按账单：本期应还 + 未来未到期分期本息'
 }
 
 function createAccountDetailPage(dependencies) {
@@ -40,7 +43,7 @@ function createAccountDetailPage(dependencies) {
     pendingAccountAction: '',
     removeBlockedByRecords: false,
     removeRecords: [], removeRecordsLoading: false, removeRecordsError: '', removingRecords: false,
-    accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoading: false, accountLoansLoaded: false, accountLoansError: '', accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false, debtMode: 'statement', debtModeHint: debtModeHintOf('statement'), pendingDebtMode: '',
+    accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoading: false, accountLoansLoaded: false, accountLoansError: '', accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false, debtMode: 'available', debtModeHint: debtModeHintOf('available'), pendingDebtMode: '',
     accountSources: [], accountSourcesLoading: false, accountSourcesLoaded: false, accountSourcesError: '', accountSourcesMore: false,
     sourceChoosing: null,
     editingName: false,
@@ -84,7 +87,7 @@ function createAccountDetailPage(dependencies) {
         const account = decorated && decorated.nature === 'liability' ? Object.assign({}, decorated, { balanceLabel: '总欠款' }) : decorated
         if (self.data.accountStatusRefresh) self.setData({ accountStatusRefresh: false, accountStatusMessage: '' })
         const debtMode = account ? debtModeOf(account) : 'statement'
-        self.setData(Object.assign({ account: account, debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode), pendingDebtMode: '', removeBlockedByRecords: false, billingSupported: result.liabilitySettingsVersion === 1, errorMessage: account ? '' : '账户不存在或已删除' }, account ? {} :
+        self.setData(Object.assign({ account: account, debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode, account), pendingDebtMode: '', removeBlockedByRecords: false, billingSupported: result.liabilitySettingsVersion === 1, errorMessage: account ? '' : '账户不存在或已删除' }, account ? {} :
           { accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoaded: false, accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false }))
         if (account) await Promise.all([self.loadAccountLoans(), self.loadAccountSources()])
         return true
@@ -553,19 +556,15 @@ function createAccountDetailPage(dependencies) {
       if (account.creditLimitMinor == null || account.availableLimitMinor == null) {
         this._debtModeBeforeEdit = this.data.debtMode
         this.setData({ debtMode: 'available', pendingDebtMode: 'available', debtModeHint: '按额度：请填写信用额度和可用额度后生效' })
-        wx.showToast({ title: account.creditLimitMinor == null ? '请先填写信用额度' : '请填写可用额度，保存后按额度计算', icon: 'none' })
         return this.startEditBilling({ currentTarget: { dataset: { field: account.creditLimitMinor == null ? 'creditLimit' : 'availableLimit' } } })
       }
-      wx.showToast({ title: '当前账单快照更新，暂按账单计算', icon: 'none' })
       return
     }
     if (!account.hasStatementData) {
       this._debtModeBeforeEdit = this.data.debtMode
       this.setData({ debtMode: 'statement', pendingDebtMode: 'statement', debtModeHint: '按账单：请录入最近账单后生效' })
-      wx.showToast({ title: '请录入最近账单，保存后按账单计算', icon: 'none' })
       return this.startEditBilling({ currentTarget: { dataset: { field: 'statementDue' } } })
     }
-    wx.showToast({ title: '当前额度快照更新，暂按额度计算', icon: 'none' })
   },
 
   startEditBilling: function (event) {
@@ -606,7 +605,7 @@ function createAccountDetailPage(dependencies) {
     if (this.data.saving) return
     const account = this.data.account
     const debtMode = account ? debtModeOf(account) : 'statement'
-    this.setData({ editingBilling: '', billingFieldError: '', pendingDebtMode: '', debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode) })
+    this.setData({ editingBilling: '', billingFieldError: '', pendingDebtMode: '', debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode, account) })
   },
 
   bindBillingField: function (event) { this.setData({ billingFieldDraft: event.detail.value, billingFieldError: '' }) },
