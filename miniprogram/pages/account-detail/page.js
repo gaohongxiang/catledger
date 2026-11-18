@@ -40,6 +40,16 @@ function debtModeOf(account) {
   return 'statement'
 }
 
+function effectiveDebtModeOf(account) {
+  if (!account || account.nature !== 'liability' || account.type !== 'credit') return 'statement'
+  if (account.creditLimitMinor == null || account.availableLimitMinor == null) return 'statement'
+  const statementAt = Date.parse(String(account.statementAsofAt || '').replace(' ', 'T'))
+  const snapshotAt = Date.parse(String(account.snapshotAsofAt || '').replace(' ', 'T'))
+  if (!Number.isFinite(statementAt)) return 'available'
+  if (Number.isFinite(snapshotAt) && snapshotAt >= statementAt) return 'available'
+  return 'statement'
+}
+
 function debtModeHintOf(mode, account) {
   if (mode === 'available') {
     if (!account || account.type !== 'credit' || account.creditLimitMinor == null || account.availableLimitMinor == null) return '按额度：请填写信用额度和可用额度后生效'
@@ -61,7 +71,7 @@ function createAccountDetailPage(dependencies) {
     pendingAccountAction: '',
     removeBlockedByRecords: false,
     removeRecords: [], removeRecordsLoading: false, removeRecordsError: '', removingRecords: false,
-    accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoading: false, accountLoansLoaded: false, accountLoansError: '', accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false, debtMode: 'available', debtModeHint: debtModeHintOf('available'), availableTimeText: '', statementTimeText: '', pendingDebtMode: '',
+    accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoading: false, accountLoansLoaded: false, accountLoansError: '', accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false, debtMode: 'available', effectiveDebtMode: 'statement', debtModeHint: debtModeHintOf('available'), availableTimeText: '', statementTimeText: '', pendingDebtMode: '',
     accountSources: [], accountSourcesLoading: false, accountSourcesLoaded: false, accountSourcesError: '', accountSourcesMore: false,
     sourceChoosing: null,
     editingName: false,
@@ -89,7 +99,7 @@ function createAccountDetailPage(dependencies) {
   onHide: function () { pageReadSession.end(this); this._archiveConfirming = false; this.setData({ saving: false }) },
 
   loadAccount: function (options) {
-    const isCurrent = pageReadSession.begin(this, ['account', 'loading', 'saving', 'errorMessage', 'accountStatusMessage', 'accountStatusRefresh', 'pendingAccountAction', 'accountLoans', 'accountLoansActive', 'accountLoansDone', 'accountLoansLoading', 'accountLoansLoaded', 'accountLoansError', 'accountLoansMore', 'accountPendingCount', 'accountLoansTotalInterestText', 'accountLoansTotalFeeText', 'accountLoansTotalCount', 'accountLoanSort', 'debtHintOpen', 'debtMode', 'debtModeHint', 'availableTimeText', 'statementTimeText', 'pendingDebtMode', 'accountSources', 'accountSourcesLoading', 'accountSourcesLoaded', 'accountSourcesError', 'accountSourcesMore', 'editingName', 'nameDraft', 'nameError', 'formOpen', 'balanceYuan', 'billingSupported', 'editingBilling', 'billingFieldDraft', 'billingFieldError'], ['_readLoad', '_accountLoansToken'])
+    const isCurrent = pageReadSession.begin(this, ['account', 'loading', 'saving', 'errorMessage', 'accountStatusMessage', 'accountStatusRefresh', 'pendingAccountAction', 'accountLoans', 'accountLoansActive', 'accountLoansDone', 'accountLoansLoading', 'accountLoansLoaded', 'accountLoansError', 'accountLoansMore', 'accountPendingCount', 'accountLoansTotalInterestText', 'accountLoansTotalFeeText', 'accountLoansTotalCount', 'accountLoanSort', 'debtHintOpen', 'debtMode', 'effectiveDebtMode', 'debtModeHint', 'availableTimeText', 'statementTimeText', 'pendingDebtMode', 'accountSources', 'accountSourcesLoading', 'accountSourcesLoaded', 'accountSourcesError', 'accountSourcesMore', 'editingName', 'nameDraft', 'nameError', 'formOpen', 'balanceYuan', 'billingSupported', 'editingBilling', 'billingFieldDraft', 'billingFieldError'], ['_readLoad', '_accountLoansToken'])
     if (this._readLoad) return this._readLoad
     const self = this
     const force = Boolean(options && options.force)
@@ -104,8 +114,9 @@ function createAccountDetailPage(dependencies) {
         // 详情页把负债欠款称作「总欠款」（口径=最近账单本期应还+各分期未到期剩余本息）。
         const account = decorated && decorated.nature === 'liability' ? Object.assign({}, decorated, { balanceLabel: '总欠款' }) : decorated
         if (self.data.accountStatusRefresh) self.setData({ accountStatusRefresh: false, accountStatusMessage: '' })
-        const debtMode = account ? debtModeOf(account) : 'statement'
-        self.setData(Object.assign({ account: account, debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode, account), availableTimeText: availableTimeText(account), statementTimeText: statementTimeText(account), pendingDebtMode: '', removeBlockedByRecords: false, billingSupported: result.liabilitySettingsVersion === 1, errorMessage: account ? '' : '账户不存在或已删除' }, account ? {} :
+        const effectiveDebtMode = effectiveDebtModeOf(account)
+        const debtMode = account && account.type === 'credit' ? 'available' : effectiveDebtMode
+        self.setData(Object.assign({ account: account, debtMode: debtMode, effectiveDebtMode: effectiveDebtMode, debtModeHint: debtModeHintOf(debtMode, account), availableTimeText: availableTimeText(account), statementTimeText: statementTimeText(account), pendingDebtMode: '', removeBlockedByRecords: false, billingSupported: result.liabilitySettingsVersion === 1, errorMessage: account ? '' : '账户不存在或已删除' }, account ? {} :
           { accountLoans: [], accountLoansActive: [], accountLoansDone: [], accountLoansLoaded: false, accountLoansMore: false, accountPendingCount: 0, accountLoansTotalInterestText: null, accountLoansTotalFeeText: null, accountLoansTotalCount: 0, accountLoanSort: 'time', debtHintOpen: false }))
         if (account) await Promise.all([self.loadAccountLoans(), self.loadAccountSources()])
         return true
@@ -623,7 +634,7 @@ function createAccountDetailPage(dependencies) {
   cancelEditBilling: function () {
     if (this.data.saving) return
     const account = this.data.account
-    const debtMode = account ? debtModeOf(account) : 'statement'
+    const debtMode = account && account.type === 'credit' ? 'available' : effectiveDebtModeOf(account)
     this.setData({ editingBilling: '', billingFieldError: '', pendingDebtMode: '', debtMode: debtMode, debtModeHint: debtModeHintOf(debtMode, account) })
   },
 
