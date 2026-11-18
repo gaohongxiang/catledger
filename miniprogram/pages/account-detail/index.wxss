@@ -233,7 +233,7 @@
 .ad-open-part { flex: 1 1 0; width: 0; min-width: 0; text-align: center; }
 .ad-open-sep { flex: 0 0 auto; color: var(--theme-text-muted, #746a60); font-size: var(--font-caption, 24rpx); }
 .ad-debt-mode { align-self: stretch; margin-top: var(--layout-space-4); padding: 18rpx 20rpx 16rpx; border: 1rpx solid var(--theme-line, #eae4dc); border-radius: var(--theme-radius-medium, 18rpx); background: var(--theme-soft, rgba(255,255,255,.04)); }
-.ad-debt-mode-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12rpx; color: var(--theme-ink, #29231e); font-size: var(--font-caption, 24rpx); font-weight: 500; }
+.ad-debt-mode-head { display: flex; align-items: baseline; justify-content: flex-start; gap: 16rpx; color: var(--theme-ink, #29231e); font-size: var(--font-caption, 24rpx); font-weight: 500; }
 .ad-debt-mode-hint { color: var(--theme-text-muted, #746a60); font-size: 22rpx; font-weight: 400; }
 .ad-debt-mode-current { color: var(--theme-accent-strong, #a34d20); font-size: 22rpx; font-weight: 500; white-space: nowrap; }
 .ad-debt-mode-intro { display: block; margin-top: 8rpx; color: var(--theme-text-muted, #746a60); font-size: 21rpx; line-height: 1.4; }
