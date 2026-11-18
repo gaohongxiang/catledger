@@ -556,11 +556,15 @@ function createAccountDetailPage(dependencies) {
     if (mode === 'available') {
       if (account.creditLimitMinor == null || account.availableLimitMinor == null) {
         this.setData({ debtMode: 'available', pendingDebtMode: 'available', editingBilling: '', billingFieldError: '', debtModeHint: '按额度：请填写信用额度和可用额度后生效' })
+      } else {
+        this.setData({ debtMode: 'available', pendingDebtMode: '', editingBilling: '', billingFieldError: '', debtModeHint: debtModeHintOf('available', account) })
       }
       return
     }
     if (!account.hasStatementData) {
       this.setData({ debtMode: 'statement', pendingDebtMode: 'statement', editingBilling: '', billingFieldError: '', debtModeHint: '按账单：请录入最近账单后生效' })
+    } else {
+      this.setData({ debtMode: 'statement', pendingDebtMode: '', editingBilling: '', billingFieldError: '', debtModeHint: debtModeHintOf('statement', account) })
     }
   },
 
